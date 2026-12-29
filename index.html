@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="เว็บฟีดสไตล์ X แบบ standalone ไฟล์เดียว โพสต์ แนบรูป/GIF/วิดีโอ ตั้งเวลาโพสต์ ข้อมูลเก็บในเบราว์เซอร์ของคุณ">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: https:; connect-src https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="description" content="เว็บฟีดสไตล์ X โพสต์ แนบรูป/GIF/วิดีโอ ตั้งเวลาโพสต์ ใช้แบบ local ได้ และเชื่อม Supabase เพื่อบัญชีและ sync ข้ามเครื่องเมื่อกำหนดค่าแล้ว">
+<script>
+/* Supabase public config: เติม Project URL และ publishable/anon key เท่านั้น ห้ามใส่ service_role/secret key */
+window.XFEED_SUPABASE_CONFIG = {
+  url: "https://fxprmhcsaxjztgaguidf.supabase.co",
+  publishableKey: "sb_publishable_TM4cJMsGVfsZzyfUY1LAFA_93A8bv4z"
+};
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23000'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' fill='%23fff' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E">
 <title>X Feed — เว็บฟีด standalone</title>
 <style>
@@ -226,7 +233,7 @@ html[data-theme="light"] .sim-banner b{color:#8a6d00}
 .modal .m-body{padding:6px 18px 20px}
 .field{margin:14px 0}
 .field label{display:block;color:var(--dim);font-size:13px;margin-bottom:6px}
-.field input[type=text],.field textarea,.field input[type=datetime-local],.field select{width:100%;background:var(--bg);border:1px solid #536471;border-radius:8px;padding:12px;outline:none}
+.field input[type=text],.field input[type=email],.field input[type=password],.field textarea,.field input[type=datetime-local],.field select{width:100%;background:var(--bg);border:1px solid #536471;border-radius:8px;padding:12px;outline:none}
 .field input:focus,.field textarea:focus{border-color:var(--blue)}
 .field textarea{resize:vertical;min-height:84px}
 .hue-row{display:flex;gap:10px;flex-wrap:wrap}
@@ -496,6 +503,9 @@ function cleanId(x,fallback){x=cleanStr(x,80);return /^[A-Za-z0-9_-]{1,80}$/.tes
 function uniqueIds(list,prefix){var seen={};list.forEach(function(x){if(!x)return;x.id=cleanId(x.id);if(seen[x.id])x.id=uid();seen[x.id]=1;});}
 function validDataSrc(src,kind){
   if(typeof src!=="string"||src.length>4200000)return false;
+  if(/^https:\/\/[^\s"'<>]+$/i.test(src)){
+    try{var u=new URL(src);return u.protocol==="https:"&&!u.username&&!u.password;}catch(e){return false;}
+  }
   if(kind==="video")return /^data:video\/(mp4|webm|ogg);base64,[A-Za-z0-9+/=]+$/.test(src);
   return /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(src);
 }
@@ -621,7 +631,7 @@ function sanitizeState(input){
   out.settings.autoplay=st.autoplay!==false;
   out.lists=asArray(src.lists).filter(isObj).slice(0,200).map(function(l){
     var members=[];
-    asArray(l.members).forEach(function(h){h=cleanHandle(h);if(h&&(USERS[h]||h===out.me.handle)&&members.indexOf(h)<0)members.push(h);});
+    asArray(l.members).forEach(function(h){h=cleanHandle(h);if(h&&members.indexOf(h)<0)members.push(h);});
     return {id:cleanId(l.id),name:cleanStr(l.name,25).trim()||"รายการไม่มีชื่อ",desc:cleanStr(l.desc,100),
       members:members,private:!!l.private,pinned:!!l.pinned};
   });uniqueIds(out.lists);
@@ -683,6 +693,7 @@ function persistDraft(immediate){
       var json=JSON.stringify(state);
       if(json.length>4700000)throw new Error("quota-risk");
       localStorage.setItem(LS_KEY,json);lastPersistedJSON=json;storageWarningShown=false;
+      queueCloudSync("draft");
     }catch(e){
       if(!storageWarningShown){storageWarningShown=true;toast("บันทึกฉบับร่างอัตโนมัติไม่สำเร็จ พื้นที่เบราว์เซอร์อาจเต็ม แต่ฉบับร่างยังอยู่ในหน้านี้",true);}
     }
@@ -696,6 +707,7 @@ function save(){
     if(json.length>4900000)throw new Error("quota-risk");
     localStorage.setItem(LS_KEY,json);
     lastPersistedJSON=json;
+    queueCloudSync("state");
     return true;
   }catch(e){
     lastSaveFailedAt=Date.now();
@@ -1143,7 +1155,7 @@ function renderRight(){
   });
   html+='</section>';
   html+='<section class="rail-card"><h2>แนะนำให้ติดตาม</h2>'+suggest.map(whoRow).join("")+'</section>';
-  html+='<div class="rail-foot"><div class="rail-links"><button data-act="about">เกี่ยวกับ</button><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="download">ดาวน์โหลดไฟล์เว็บ</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>เว็บฟีด standalone ไฟล์เดียว<br>ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น<br>บัญชีและเทรนด์ตัวอย่างเป็นข้อมูลสมมติ ไม่ใช่บุคคลหรือสถิติจริง<br>Grok และ Premium เป็นโหมดจำลอง<br>'+(navigator.onLine?'สถานะเครือข่าย: ออนไลน์':'สถานะเครือข่าย: ออฟไลน์ (เว็บในเครื่องยังใช้ได้)')+'</div>';
+  html+='<div class="rail-foot"><div class="rail-links"><button data-act="about">เกี่ยวกับ</button><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="download">ดาวน์โหลดไฟล์เว็บ</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>เว็บฟีด standalone ไฟล์เดียว<br>'+cloudStatusText()+'<br>บัญชีและเทรนด์ตัวอย่างเป็นข้อมูลสมมติ ไม่ใช่บุคคลหรือสถิติจริง<br>Grok และ Premium เป็นโหมดจำลอง<br>'+(navigator.onLine?'สถานะเครือข่าย: ออนไลน์':'สถานะเครือข่าย: ออฟไลน์ (เว็บในเครื่องยังใช้ได้)')+'</div>';
   document.getElementById("rightRail").innerHTML=html;
 }
 
@@ -1726,7 +1738,8 @@ function settingSeg(key,options){
 }
 function viewSettings(){
   var st=state.settings;
-  var h=topbar("การตั้งค่า","การแสดงผล ความเป็นส่วนตัว และข้อมูลในเครื่อง");
+  var h=topbar("การตั้งค่า","บัญชี การแสดงผล ความเป็นส่วนตัว และข้อมูล");
+  h+=cloudAccountHTML();
   h+='<div class="setting-row"><div><h3>ธีมพื้นหลัง</h3><p>ดำสนิท สลัว หรือสว่าง</p></div>'
     +settingSeg("theme",[["black","ดำ"],["dim","สลัว"],["light","สว่าง"]])+'</div>';
   h+='<div class="setting-row"><div><h3>สีเน้น</h3><p>ใช้กับปุ่ม ลิงก์ และสถานะที่เลือก</p></div><div style="display:flex;gap:10px">'
@@ -1749,7 +1762,7 @@ function viewSettings(){
     +'<div class="setting-row"><div><h3>รีเซ็ตข้อมูลทั้งหมด</h3><p>กลับไปเป็นข้อมูลตัวอย่างเริ่มต้น</p></div><button class="btn-ghost" data-act="reset-data" style="color:var(--red)">รีเซ็ต</button></div>'
     +'<div class="setting-row"><div style="flex:1"><h3>พื้นที่ข้อมูลในเครื่อง</h3><p>ใช้ประมาณ '+(storageBytes()/1048576).toFixed(2)+' MB จากงบปลอดภัยประมาณ 4.70 MB สื่อขนาดใหญ่ทำให้เต็มเร็ว</p><div class="storage-meter" aria-hidden="true"><span style="width:'+Math.min(100,Math.round(storageBytes()*100/4700000))+'%"></span></div></div></div>'
     +(function(){try{return localStorage.getItem(LS_BACKUP_KEY)?'<div class="setting-row"><div><h3>ข้อมูลสำรองก่อนกู้คืน</h3><p>มีข้อมูลดิบที่สำรองไว้จากข้อมูลเสียหรือก่อนรีเซ็ต</p></div><button class="btn-ghost" data-act="backup-download">ดาวน์โหลดสำรอง</button></div>':"";}catch(e){return "";}})()
-    +'<div class="sim-banner">ข้อมูลทั้งหมดอยู่เฉพาะใน localStorage ของเบราว์เซอร์และเครื่องนี้ ไม่ sync ข้ามเครื่อง และไม่ถูกส่งไปเซิร์ฟเวอร์ของเว็บนี้ สถานะเครือข่ายปัจจุบัน: '+(navigator.onLine?"ออนไลน์":"ออฟไลน์ (ฟังก์ชันในเครื่องยังใช้ได้)")+'</div>';
+    +'<div class="sim-banner">'+cloudDataNotice()+' สถานะเครือข่ายปัจจุบัน: '+(navigator.onLine?"ออนไลน์":"ออฟไลน์")+'</div>';
   return h;
 }
 
@@ -2385,7 +2398,7 @@ document.addEventListener("click", function(ev){
       var p=findPost(id);if(!p){toast("ไม่พบโพสต์นี้",true);break;}
       if(ui.view==="post"&&ui.postId===id)break;
       window._viewedPosts=window._viewedPosts||{};
-      if(ui.view!=="post"&&!window._viewedPosts[id]){window._viewedPosts[id]=1;p.views++;save();}
+      if(ui.view!=="post"&&!window._viewedPosts[id]){window._viewedPosts[id]=1;p.views++;save();incrementCloudPostView(id);}
       ui.postId=id;go("post");break; }
     case "compose-focus":
       if(window.innerWidth<=700 || ui.view!=="home") openComposeModal();
@@ -2822,6 +2835,16 @@ document.addEventListener("click", function(ev){
         confirmModal("เปลี่ยนปลายทางฉบับร่าง?","ฉบับร่างปัจจุบันจะถูกย้ายไปโพสต์ในชุมชนนี้","ย้ายไปชุมชนนี้",setCommunityDraft);
       else setCommunityDraft();
       break; }
+    case "auth-open": openAuthModal(el.getAttribute("data-mode")||"login"); break;
+    case "auth-submit": submitAuth(el.getAttribute("data-mode")||"login"); break;
+    case "auth-magic": submitMagicLink(); break;
+    case "auth-forgot": submitForgotPassword(); break;
+    case "auth-signout": signOutCloud(); break;
+    case "auth-sync-now": syncCloudNow(true); break;
+    case "auth-pull-now": pullCloudNow(true); break;
+    case "auth-migrate-upload": migrateLocalToCloud(); break;
+    case "auth-migrate-skip": skipLocalMigration(); break;
+    case "auth-password-update": submitPasswordUpdate(); break;
     case "setting-set": {
       var sk=el.getAttribute("data-key"),sv=el.getAttribute("data-value");
       var allowed={theme:["black","dim","light"],accent:["blue","purple","green","pink","orange"],fontScale:["0.92","1","1.12","1.25"]};
@@ -3075,6 +3098,857 @@ document.addEventListener("visibilitychange",function(){
   else publishDueScheduled(false);
 });
 
+
+/* ---------------- Supabase account + cross-device sync ----------------
+   Public config only. Never put a service_role/secret key in this file.
+   With no config the app stays in the original localStorage mode. */
+var cloud = {
+  configured:false, client:null, user:null, profile:null,
+  status:"local", message:"ยังไม่เชื่อม backend — ใช้โหมดในเครื่อง",
+  lastSyncAt:null, channel:null, syncTimer:null, pullTimer:null,
+  syncing:false, pulling:false, suppress:false, initialized:false,
+  profilesById:{}, profilesByHandle:{}, remotePostIds:{}, remoteReplyIds:{},
+  remoteScheduledIds:{}, remoteFollowing:{}, remoteMessageIds:{},
+  pendingMigration:null, desiredProfile:null, authEvent:null
+};
+function cloudConfig(){
+  var c = window.XFEED_SUPABASE_CONFIG || {};
+  return {url:String(c.url||"").trim().replace(/\/+$/,""), key:String(c.publishableKey||c.anonKey||"").trim()};
+}
+function cloudConfigValid(){
+  if(typeof window.__XFEED_SUPABASE_CLIENT_FACTORY__==="function")return true;
+  var c=cloudConfig();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.url)||c.key.length<20)return false;
+  if(/service[_-]?role/i.test(c.key))return false;
+  if(c.key.split(".").length===3){
+    try{
+      var payload=JSON.parse(atob(c.key.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+      if(payload && payload.role && payload.role!=="anon")return false;
+    }catch(e){return false;}
+  }
+  return true;
+}
+function cloudStatusText(){
+  if(!cloud.configured)return "โหมดในเครื่อง: ยังไม่เชื่อม Supabase ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้";
+  if(!cloud.user)return "เชื่อม Supabase แล้ว แต่ยังไม่ได้เข้าสู่ระบบ ข้อมูลปัจจุบันยังอยู่ในเครื่องนี้";
+  return "บัญชี Supabase: @"+(cloud.profile?cloud.profile.handle:state.me.handle)+" · "+cloud.message;
+}
+function cloudDataNotice(){
+  if(!cloud.configured)return "ยังไม่เชื่อม backend ข้อมูลทั้งหมดอยู่เฉพาะใน localStorage ของเบราว์เซอร์และเครื่องนี้ ไม่ sync ข้ามเครื่อง";
+  if(!cloud.user)return "ตั้งค่า Supabase แล้ว แต่ยังไม่ได้เข้าสู่ระบบ ข้อมูลปัจจุบันยังอยู่เฉพาะในเครื่องนี้จนกว่าจะ login และยืนยันการย้ายข้อมูล";
+  return "เข้าสู่ระบบแล้ว โปรไฟล์ โพสต์ ปฏิสัมพันธ์ การตั้งค่า ข้อความ และการแจ้งเตือนจะ sync ผ่าน Supabase ส่วนสำเนาในเครื่องใช้เป็นแคชและข้อมูลตัวอย่างบางส่วนยังอยู่ในเครื่อง";
+}
+function cloudAccountHTML(){
+  var h='<h2 style="margin:22px 16px 4px">บัญชีและ sync ข้ามเครื่อง</h2>';
+  if(!cloud.configured){
+    return h+'<div class="setting-row"><div><h3>โหมดในเครื่อง</h3><p>ยังไม่ได้เติม Supabase Project URL และ publishable/anon key เว็บจึงยังใช้ localStorage เดิมและไม่ส่งข้อมูลออกไปไหน</p></div>'
+      +'<button class="btn-ghost" data-act="auth-open" data-mode="login">ดูวิธีเชื่อม</button></div>';
+  }
+  if(!cloud.user){
+    return h+'<div class="setting-row"><div><h3>ยังไม่ได้เข้าสู่ระบบ</h3><p>'+esc(cloud.message)+' สมัครหรือเข้าสู่ระบบเพื่อ sync โปรไฟล์ โพสต์ และการตั้งค่าข้ามเครื่อง</p></div>'
+      +'<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button>'
+      +'<button class="btn-ghost" data-act="auth-open" data-mode="signup">สมัครบัญชี</button></span></div>';
+  }
+  var last=cloud.lastSyncAt?fmtDateTime(cloud.lastSyncAt):"ยังไม่เคย sync ในเซสชันนี้";
+  h+='<div class="setting-row"><div><h3>@'+esc(cloud.profile?cloud.profile.handle:state.me.handle)+'</h3>'
+    +'<p>'+esc(cloud.user.email||"บัญชี Supabase")+'<br>สถานะ: '+esc(cloud.message)+'<br>sync ล่าสุด: '+esc(last)+'</p></div>'
+    +'<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-ghost" data-act="auth-sync-now">sync ตอนนี้</button>'
+    +'<button class="btn-ghost" data-act="auth-pull-now">ดึงข้อมูลล่าสุด</button>'
+    +'<button class="btn-ghost" data-act="auth-signout">ออกจากระบบ</button></span></div>';
+  if(cloud.pendingMigration){
+    h+='<div class="sim-banner"><b>มีข้อมูลในเครื่องรอตัดสินใจ</b><br>พบโพสต์ของคุณ '+cloud.pendingMigration.posts+' รายการ และโพสต์ตั้งเวลา '+cloud.pendingMigration.scheduled+' รายการ ข้อมูลตัวอย่างจะไม่ถูกอัปโหลด เลือกอัปโหลดขึ้นบัญชีหรือใช้ข้อมูลบนคลาวด์อย่างเดียว<br>'
+      +'<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn-blue" data-act="auth-migrate-upload">อัปโหลดข้อมูลของฉัน</button>'
+      +'<button class="btn-ghost" data-act="auth-migrate-skip">ใช้ข้อมูลบนคลาวด์อย่างเดียว</button></span></div>';
+  }
+  return h;
+}
+function cloudMetaKey(){return "xfeed_cloud_meta_v1_"+(cloud.user?cloud.user.id:"anon");}
+function cloudMeta(){
+  try{return JSON.parse(localStorage.getItem(cloudMetaKey())||"{}")||{};}catch(e){return {};}
+}
+function saveCloudMeta(meta){
+  try{localStorage.setItem(cloudMetaKey(),JSON.stringify(meta||{}));}catch(e){}
+}
+function setCloudStatus(status,message){
+  cloud.status=status;cloud.message=message;
+  if(status==="synced")cloud.lastSyncAt=Date.now();
+  if(ui&&ui.view==="settings")renderCenter();
+  renderRight();
+}
+function saveLocalOnly(){
+  try{
+    var json=JSON.stringify(state);
+    localStorage.setItem(LS_KEY,json);lastPersistedJSON=json;
+  }catch(e){}
+}
+function queueCloudSync(reason){
+  if(!cloud.configured||!cloud.client||!cloud.user||cloud.suppress||cloud.pendingMigration)return;
+  if(cloud.syncTimer)clearTimeout(cloud.syncTimer);
+  cloud.syncTimer=setTimeout(function(){pushCloudState(false);},900);
+}
+function queueCloudPull(){
+  if(!cloud.client||!cloud.user||cloud.suppress)return;
+  if(cloud.pullTimer)clearTimeout(cloud.pullTimer);
+  cloud.pullTimer=setTimeout(function(){pullCloudState(false);},500);
+}
+function loadSupabaseClient(){
+  if(typeof window.__XFEED_SUPABASE_CLIENT_FACTORY__==="function"){
+    return Promise.resolve(window.__XFEED_SUPABASE_CLIENT_FACTORY__(cloudConfig()));
+  }
+  return new Promise(function(resolve,reject){
+    function make(){
+      try{
+        var c=cloudConfig();
+        resolve(window.supabase.createClient(c.url,c.key,{
+          auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}
+        }));
+      }catch(e){reject(e);}
+    }
+    if(window.supabase&&window.supabase.createClient){make();return;}
+    var script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
+    script.async=true;
+    script.onload=make;
+    script.onerror=function(){reject(new Error("โหลด Supabase client ไม่สำเร็จ"));};
+    document.head.appendChild(script);
+  });
+}
+function initCloud(){
+  cloud.configured=cloudConfigValid();
+  if(!cloud.configured){cloud.status="local";renderRight();return;}
+  cloud.status="connecting";cloud.message="กำลังเชื่อม Supabase…";
+  loadSupabaseClient().then(function(client){
+    cloud.client=client;cloud.initialized=true;
+    client.auth.onAuthStateChange(function(event,session){
+      cloud.authEvent=event;
+      var user=session&&session.user?session.user:null;
+      setTimeout(function(){handleCloudSession(user,event);},0);
+    });
+    return client.auth.getSession();
+  }).then(function(result){
+    if(result&&result.error)throw result.error;
+    var user=result&&result.data&&result.data.session?result.data.session.user:null;
+    return handleCloudSession(user,"INITIAL_SESSION");
+  }).catch(function(err){
+    setCloudStatus("error","เชื่อม Supabase ไม่สำเร็จ: "+cloudErrorText(err));
+  });
+}
+function cloudErrorText(err){
+  var msg=err&&err.message?String(err.message):String(err||"เกิดข้อผิดพลาด");
+  if(/invalid login credentials/i.test(msg))return "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+  if(/email not confirmed/i.test(msg))return "ยังไม่ได้ยืนยันอีเมล กรุณาเปิดลิงก์ในอีเมลก่อน";
+  if(/user already registered/i.test(msg))return "อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบแทน";
+  if(/duplicate key|unique/i.test(msg))return "ชื่อผู้ใช้ (@handle) นี้ถูกใช้แล้ว";
+  if(/password/i.test(msg)&&/least|characters|weak/i.test(msg))return "รหัสผ่านสั้นหรือคาดเดาง่ายเกินไป";
+  return msg.slice(0,240);
+}
+function authRedirectTo(){
+  if(location.protocol==="http:"||location.protocol==="https:")return location.origin+location.pathname;
+  return undefined;
+}
+function openAuthModal(mode){
+  if(!cloud.configured){
+    openModal(modalHead("เชื่อม Supabase")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">เว็บยังอยู่ในโหมดในเครื่อง เพราะยังไม่ได้เติมค่า public config</p>'
+      +'<p>ผู้ดูแลเว็บต้องสร้าง Supabase project รัน <code>supabase/schema.sql</code> แล้วเติม Project URL กับ publishable/anon key ใน <code>window.XFEED_SUPABASE_CONFIG</code> ที่ต้นไฟล์ <code>index.html</code> ห้ามใส่ service_role หรือ secret key ในเว็บเด็ดขาด</p>'
+      +'<div style="display:flex;justify-content:flex-end"><button class="btn-blue" data-act="close-modal">เข้าใจแล้ว</button></div></div>');
+    return;
+  }
+  var signup=mode==="signup";
+  openModal(modalHead(signup?"สมัครบัญชี":"เข้าสู่ระบบ")
+    +'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(signup?"สร้างบัญชีเพื่อ sync ข้ามเครื่อง ข้อมูลตัวอย่างในเครื่องจะไม่ถูกอัปโหลดโดยอัตโนมัติ":"เข้าสู่ระบบเพื่อดึงโปรไฟล์ โพสต์ และการตั้งค่าจาก Supabase")+'</p>'
+    +'<div class="field"><label for="authEmail">อีเมล</label><input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>'
+    +'<div class="field"><label for="authPassword">รหัสผ่าน</label><input type="password" id="authPassword" autocomplete="'+(signup?"new-password":"current-password")+'" placeholder="อย่างน้อย 8 ตัวอักษร"></div>'
+    +(signup?'<div class="field"><label for="authName">ชื่อที่แสดง</label><input type="text" id="authName" maxlength="50" value="'+esc(state.me.name)+'"></div>'
+      +'<div class="field"><label for="authHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="authHandle" maxlength="15" value="'+esc(state.me.handle)+'" autocapitalize="none" spellcheck="false"><p style="color:var(--dim);font-size:13px">ใช้ 3–15 ตัว A-Z, a-z, 0-9 และ _ เท่านั้น และต้องไม่ซ้ำกับผู้อื่น</p></div>':"")
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px">'
+    +(signup?'<button class="btn-ghost" data-act="auth-open" data-mode="login">มีบัญชีแล้ว</button>'
+      :'<button class="btn-ghost" data-act="auth-forgot">ลืมรหัสผ่าน</button><button class="btn-ghost" data-act="auth-magic">ส่งลิงก์เข้าสู่ระบบทางอีเมล</button><button class="btn-ghost" data-act="auth-open" data-mode="signup">สมัครบัญชี</button>')
+    +'<button class="btn-blue" data-act="auth-submit" data-mode="'+(signup?"signup":"login")+'">'+(signup?"สมัครบัญชี":"เข้าสู่ระบบ")+'</button></div></div>');
+}
+function authField(id){var el=document.getElementById(id);return el?el.value.trim():"";}
+function submitAuth(mode){
+  if(!cloud.client){toast("ยังเชื่อม Supabase ไม่เสร็จ ลองอีกครั้ง",true);return;}
+  var email=authField("authEmail"),password=document.getElementById("authPassword")?document.getElementById("authPassword").value:"";
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("กรุณาใส่อีเมลให้ถูกต้อง",true);return;}
+  if(password.length<8){toast("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",true);return;}
+  setCloudStatus("working",mode==="signup"?"กำลังสมัครบัญชี…":"กำลังเข้าสู่ระบบ…");
+  var promise;
+  if(mode==="signup"){
+    var name=authField("authName")||state.me.name;
+    var handle=authField("authHandle").replace(/^@/,"");
+    if(!/^[A-Za-z0-9_]{3,15}$/.test(handle)){toast("@handle ต้องมี 3–15 ตัว ใช้ A-Z, a-z, 0-9 และ _",true);return;}
+    cloud.desiredProfile={display_name:name.slice(0,50),handle:handle};
+    promise=cloud.client.auth.signUp({email:email,password:password,options:{emailRedirectTo:authRedirectTo(),data:{display_name:name,handle:handle}}});
+  }else{
+    promise=cloud.client.auth.signInWithPassword({email:email,password:password});
+  }
+  promise.then(function(result){
+    if(result.error)throw result.error;
+    if(mode==="signup"&&result.data&&!result.data.session){
+      closeModal();toast("สมัครแล้ว กรุณายืนยันอีเมลจากลิงก์ที่ส่งไป แล้วกลับมาเข้าสู่ระบบ");
+      setCloudStatus("signed-out","รอการยืนยันอีเมล");
+    }else{
+      closeModal();toast(mode==="signup"?"สมัครและเข้าสู่ระบบแล้ว":"เข้าสู่ระบบแล้ว");
+    }
+  }).catch(function(err){
+    setCloudStatus("error",cloudErrorText(err));toast(cloudErrorText(err),true);
+  });
+}
+function submitMagicLink(){
+  if(!cloud.client)return;
+  var email=authField("authEmail");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("ใส่อีเมลก่อนส่งลิงก์เข้าสู่ระบบ",true);return;}
+  cloud.client.auth.signInWithOtp({email:email,options:{emailRedirectTo:authRedirectTo(),shouldCreateUser:true}})
+    .then(function(result){
+      if(result.error)throw result.error;
+      closeModal();toast("ส่งลิงก์เข้าสู่ระบบไปที่อีเมลแล้ว");
+    }).catch(function(err){toast(cloudErrorText(err),true);});
+}
+function submitForgotPassword(){
+  if(!cloud.client)return;
+  var email=authField("authEmail");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("ใส่อีเมลก่อนขอรีเซ็ตรหัสผ่าน",true);return;}
+  cloud.client.auth.resetPasswordForEmail(email,{redirectTo:authRedirectTo()})
+    .then(function(result){
+      if(result.error)throw result.error;
+      closeModal();toast("ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว");
+    }).catch(function(err){toast(cloudErrorText(err),true);});
+}
+function openPasswordUpdateModal(){
+  openModal(modalHead("ตั้งรหัสผ่านใหม่")
+    +'<div class="m-body"><div class="field"><label for="authNewPassword">รหัสผ่านใหม่</label><input type="password" id="authNewPassword" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร"></div>'
+    +'<div style="display:flex;justify-content:flex-end"><button class="btn-blue" data-act="auth-password-update">บันทึกรหัสผ่านใหม่</button></div></div>');
+}
+function submitPasswordUpdate(){
+  var password=document.getElementById("authNewPassword")?document.getElementById("authNewPassword").value:"";
+  if(password.length<8){toast("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",true);return;}
+  cloud.client.auth.updateUser({password:password}).then(function(result){
+    if(result.error)throw result.error;
+    closeModal();toast("ตั้งรหัสผ่านใหม่แล้ว");
+  }).catch(function(err){toast(cloudErrorText(err),true);});
+}
+function signOutCloud(){
+  if(!cloud.client)return;
+  cloud.client.auth.signOut().then(function(result){
+    if(result.error)throw result.error;
+    toast("ออกจากระบบแล้ว ข้อมูลแคชในเครื่องยังอยู่ แต่จะไม่ sync จนกว่าจะเข้าสู่ระบบอีกครั้ง");
+  }).catch(function(err){toast(cloudErrorText(err),true);});
+}
+function handleCloudSession(user,event){
+  if(!user){
+    cloud.user=null;cloud.profile=null;cloud.pendingMigration=null;
+    unsubscribeCloudRealtime();
+    setCloudStatus("signed-out","ยังไม่ได้เข้าสู่ระบบ");
+    return Promise.resolve();
+  }
+  var sameUser=cloud.user&&cloud.user.id===user.id;
+  cloud.user=user;
+  if(event==="PASSWORD_RECOVERY")setTimeout(openPasswordUpdateModal,300);
+  if(sameUser&&cloud.profile&&event!=="INITIAL_SESSION"){
+    setCloudStatus("synced","เข้าสู่ระบบแล้ว");
+    return Promise.resolve();
+  }
+  setCloudStatus("working","เข้าสู่ระบบแล้ว กำลังเตรียมโปรไฟล์และ sync…");
+  return ensureCloudProfile().then(function(profile){
+    cloud.profile=profile;
+    subscribeCloudRealtime();
+    var meta=cloudMeta();
+    var localMine=state.posts.filter(function(p){return p.mine&&!/^s[1-8]$/.test(p.id);});
+    if(!meta.migrationDecision&&(localMine.length||state.scheduled.length)){
+      cloud.pendingMigration={posts:localMine.length,scheduled:state.scheduled.length};
+      setCloudStatus("migration","รอเลือกว่าจะอัปโหลดข้อมูลในเครื่องหรือไม่");
+      return pullCloudState(false,true).then(function(){
+        toast("มีข้อมูลในเครื่องรอตัดสินใจว่าจะอัปโหลดขึ้นบัญชีหรือไม่");
+        if(ui.view!=="settings")go("settings");else renderAll();
+      });
+    }
+    return pullCloudState(false).then(function(){return pushCloudState(false);});
+  }).catch(function(err){
+    setCloudStatus("error","เตรียมบัญชีไม่สำเร็จ: "+cloudErrorText(err));
+    toast("เตรียมบัญชีไม่สำเร็จ: "+cloudErrorText(err),true);
+  });
+}
+function ensureCloudProfile(){
+  return cloud.client.from("profiles").select("*").eq("id",cloud.user.id).maybeSingle()
+    .then(function(result){
+      if(result.error)throw result.error;
+      if(result.data)return result.data;
+      var meta=cloud.user.user_metadata||{};
+      var desired=cloud.desiredProfile||{};
+      var baseHandle=cleanHandle(desired.handle||meta.handle||state.me.handle)||"user";
+      var payload={
+        id:cloud.user.id,handle:baseHandle,
+        display_name:String(desired.display_name||meta.display_name||state.me.name||baseHandle).slice(0,50),
+        bio:state.me.bio||"",hue:state.me.hue||210,cover_hue:state.me.coverHue||210,
+        location:state.me.location||"",website:state.me.website||""
+      };
+      return cloud.client.from("profiles").insert(payload).select("*").single()
+        .then(function(inserted){
+          if(!inserted.error)return inserted.data;
+          if(cloud.desiredProfile)throw inserted.error;
+          payload.handle=(baseHandle.slice(0,7)+"_"+cloud.user.id.replace(/-/g,"").slice(0,7)).slice(0,15);
+          return cloud.client.from("profiles").insert(payload).select("*").single()
+            .then(function(retry){if(retry.error)throw retry.error;return retry.data;});
+        });
+    });
+}
+function subscribeCloudRealtime(){
+  unsubscribeCloudRealtime();
+  if(!cloud.client||!cloud.user||!cloud.client.channel)return;
+  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members"];
+  var channel=cloud.client.channel("xfeed-sync-"+cloud.user.id);
+  tables.forEach(function(table){
+    var filter=null;
+    if(table==="user_private_state"||table==="scheduled_posts")filter="user_id=eq."+cloud.user.id;
+    if(table==="notifications")filter="user_id=eq."+cloud.user.id;
+    var opts={event:"*",schema:"public",table:table};
+    if(filter)opts.filter=filter;
+    channel.on("postgres_changes",opts,function(){queueCloudPull();});
+  });
+  channel.subscribe();
+  cloud.channel=channel;
+}
+function unsubscribeCloudRealtime(){
+  if(cloud.channel&&cloud.client&&cloud.client.removeChannel)cloud.client.removeChannel(cloud.channel);
+  cloud.channel=null;
+}
+function cloudSelect(table,orderColumn,ascending,limit){
+  var q=cloud.client.from(table).select("*");
+  if(orderColumn)q=q.order(orderColumn,{ascending:!!ascending});
+  if(limit)q=q.limit(limit);
+  return q.then(function(result){if(result.error)throw result.error;return result.data||[];});
+}
+function cloudDateMs(value,fallback){
+  var n=Date.parse(value||"");
+  return isFinite(n)?n:(fallback||Date.now());
+}
+function profileToUser(profile,followerCount){
+  return {
+    name:profile.display_name||profile.handle,handle:profile.handle,hue:profile.hue==null?210:profile.hue,
+    avatar:profile.avatar_url||null,coverImg:profile.cover_url||null,coverHue:profile.cover_hue==null?210:profile.cover_hue,
+    verified:!!profile.premium,followers:followerCount||0,bio:profile.bio||"",
+    location:profile.location||"",website:profile.website||"",remoteId:profile.id
+  };
+}
+function pullCloudNow(manual){
+  if(!cloud.user){toast("เข้าสู่ระบบก่อนดึงข้อมูลจาก Supabase",true);return;}
+  pullCloudState(manual).catch(function(err){toast(cloudErrorText(err),true);});
+}
+function syncCloudNow(manual){
+  if(!cloud.user){toast("เข้าสู่ระบบก่อน sync",true);return;}
+  if(cloud.pendingMigration){toast("เลือกก่อนว่าจะอัปโหลดข้อมูลในเครื่องหรือใช้ข้อมูลบนคลาวด์อย่างเดียว",true);return;}
+  pushCloudState(manual).then(function(){return pullCloudState(false);})
+    .catch(function(err){toast(cloudErrorText(err),true);});
+}
+function pullCloudState(manual,keepLocalMine){
+  if(!cloud.client||!cloud.user||cloud.pulling)return Promise.resolve();
+  cloud.pulling=true;cloud.suppress=true;
+  setCloudStatus("working","กำลังดึงข้อมูลล่าสุดจาก Supabase…");
+  var data={};
+  return Promise.all([
+    cloudSelect("profiles","created_at",true,1000),
+    cloudSelect("posts","created_at",false,500),
+    cloudSelect("replies","created_at",true,3000),
+    cloudSelect("post_likes",null,true,20000),
+    cloudSelect("post_reposts",null,true,20000),
+    cloudSelect("post_bookmarks",null,true,5000),
+    cloudSelect("poll_votes",null,true,20000),
+    cloudSelect("reply_likes",null,true,20000),
+    cloudSelect("follows",null,true,20000),
+    cloud.client.from("user_private_state").select("*").eq("user_id",cloud.user.id).maybeSingle(),
+    cloudSelect("scheduled_posts","publish_at",true,500),
+    cloudSelect("notifications","created_at",false,500),
+    cloudSelect("messages","created_at",true,3000),
+    cloudSelect("communities","created_at",true,500),
+    cloudSelect("community_members",null,true,20000)
+  ]).then(function(results){
+    data.profiles=results[0];data.posts=results[1].filter(function(p){return !p.deleted_at;});
+    data.replies=results[2].filter(function(r){return !r.deleted_at;});
+    data.likes=results[3];data.reposts=results[4];data.bookmarks=results[5];
+    data.pollVotes=results[6];data.replyLikes=results[7];data.follows=results[8];
+    if(results[9].error)throw results[9].error;
+    data.privateState=results[9].data;
+    data.scheduled=results[10].filter(function(x){return !x.published_at;});
+    data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;});
+    data.communities=results[13];data.communityMembers=results[14];
+    mergeCloudData(data,keepLocalMine);
+    cloud.suppress=false;cloud.pulling=false;
+    setCloudStatus("synced","sync แล้ว");
+    renderAll();
+    if(manual)toast("ดึงข้อมูลล่าสุดแล้ว");
+  }).catch(function(err){
+    cloud.suppress=false;cloud.pulling=false;
+    setCloudStatus("error","ดึงข้อมูลไม่สำเร็จ: "+cloudErrorText(err));
+    throw err;
+  });
+}
+function countBy(rows,key){
+  var out={};rows.forEach(function(r){out[r[key]]=(out[r[key]]||0)+1;});return out;
+}
+function mergeCloudData(data,keepLocalMine){
+  var meta=cloudMeta(),localOnly=meta.localOnlyPostIds||{};
+  var followerCounts=countBy(data.follows,"following_id");
+  cloud.profilesById={};cloud.profilesByHandle={};
+  data.profiles.forEach(function(profile){
+    cloud.profilesById[profile.id]=profile;
+    cloud.profilesByHandle[profile.handle]=profile;
+    USERS[profile.handle]=profileToUser(profile,followerCounts[profile.id]||0);
+  });
+  var myProfile=cloud.profilesById[cloud.user.id]||cloud.profile;
+  if(myProfile){
+    cloud.profile=myProfile;
+    var oldFollowing=state.me.following.slice();
+    state.me={
+      name:myProfile.display_name||state.me.name,handle:myProfile.handle,bio:myProfile.bio||"",
+      hue:myProfile.hue==null?210:myProfile.hue,avatar:myProfile.avatar_url||null,
+      coverHue:myProfile.cover_hue==null?210:myProfile.cover_hue,coverImg:myProfile.cover_url||null,
+      premium:!!myProfile.premium||!!state.me.premium,
+      following:data.follows.filter(function(f){return f.follower_id===cloud.user.id;}).map(function(f){return f.following_handle;}).filter(Boolean),
+      joined:state.me.joined,location:myProfile.location||"",website:myProfile.website||""
+    };
+    if(!state.me.following.length&&keepLocalMine)state.me.following=oldFollowing;
+    var created=new Date(myProfile.created_at||Date.now());
+    if(!isNaN(created.getTime()))state.me.joined=created.toLocaleDateString("th-TH",{month:"long",year:"numeric"});
+  }
+  cloud.remoteFollowing={};
+  state.me.following.forEach(function(h){cloud.remoteFollowing[h]=true;});
+
+  var likeCounts=countBy(data.likes,"post_id"),repostCounts=countBy(data.reposts,"post_id");
+  var myLikes={},myReposts={},myBookmarks={},myPollVotes={},replyLikeCounts=countBy(data.replyLikes,"reply_id"),myReplyLikes={};
+  data.likes.forEach(function(r){if(r.user_id===cloud.user.id)myLikes[r.post_id]=true;});
+  data.reposts.forEach(function(r){if(r.user_id===cloud.user.id)myReposts[r.post_id]=true;});
+  data.bookmarks.forEach(function(r){if(r.user_id===cloud.user.id)myBookmarks[r.post_id]=true;});
+  data.pollVotes.forEach(function(r){if(r.user_id===cloud.user.id)myPollVotes[r.post_id]=r.option_index;});
+  data.replyLikes.forEach(function(r){if(r.user_id===cloud.user.id)myReplyLikes[r.reply_id]=true;});
+
+  var repliesByPost={};
+  cloud.remoteReplyIds={};
+  data.replies.forEach(function(r){
+    cloud.remoteReplyIds[r.id]=true;
+    if(!repliesByPost[r.post_id])repliesByPost[r.post_id]=[];
+    repliesByPost[r.post_id].push({
+      id:r.id,handle:r.author_handle,text:r.body||"",ts:cloudDateMs(r.created_at),
+      likes:replyLikeCounts[r.id]||0,liked:!!myReplyLikes[r.id]
+    });
+  });
+  cloud.remotePostIds={};
+  var remotePosts=data.posts.map(function(p){
+    cloud.remotePostIds[p.id]=true;
+    var mediaList=sanitizeMediaList(p.media||[],null);
+    var poll=p.poll?JSON.parse(JSON.stringify(p.poll)):null;
+    if(poll&&Array.isArray(poll.options)){
+      var votes=data.pollVotes.filter(function(v){return v.post_id===p.id;});
+      poll.options=poll.options.map(function(o,i){
+        var text=typeof o==="string"?o:o.text;
+        return {text:text,votes:votes.filter(function(v){return v.option_index===i;}).length};
+      });
+      poll.myVote=myPollVotes[p.id]==null?null:myPollVotes[p.id];
+    }
+    var local=state.posts.filter(function(x){return x.id===p.id;})[0];
+    var replies=(repliesByPost[p.id]||[]).slice();
+    if(local)local.replies.forEach(function(r){
+      if(r.handle===state.me.handle&&!cloud.remoteReplyIds[r.id])replies.push(r);
+    });
+    return {
+      id:p.id,handle:p.author_handle,text:p.body||"",ts:cloudDateMs(p.created_at),
+      media:mediaList[0]||null,mediaList:mediaList,poll:poll,location:p.location||"",
+      quoteId:p.quote_post_id||null,communityId:p.community_id||null,replyTo:p.reply_permission||"everyone",
+      editedAt:p.edited_at?cloudDateMs(p.edited_at):null,
+      likes:likeCounts[p.id]||0,reposts:repostCounts[p.id]||0,views:Number(p.view_count||0),
+      replies:replies,liked:!!myLikes[p.id],reposted:!!myReposts[p.id],bookmarked:!!myBookmarks[p.id],
+      mine:p.author_id===cloud.user.id,hidden:local?!!local.hidden:false
+    };
+  });
+  var syncedBefore=meta.syncedPostIds||{};
+  var localKept=state.posts.filter(function(p){
+    if(cloud.remotePostIds[p.id])return false;
+    if(/^s[1-8]$/.test(p.id))return true;
+    if(p.mine&&!syncedBefore[p.id])return true;
+    if(p.mine&&localOnly[p.id])return true;
+    return false;
+  });
+  state.posts=remotePosts.concat(localKept).sort(function(a,b){return b.ts-a.ts;});
+
+  if(data.privateState){
+    var ps=data.privateState;
+    if(isObj(ps.settings))state.settings=Object.assign({},state.settings,ps.settings);
+    if(Array.isArray(ps.lists))state.lists=ps.lists;
+    if(Array.isArray(ps.communities))state.communities=ps.communities;
+    if(Array.isArray(ps.muted))state.muted=ps.muted;
+    if(Array.isArray(ps.blocked))state.blocked=ps.blocked;
+    if(Array.isArray(ps.reports))state.reports=ps.reports;
+    state.pinnedPostId=ps.pinned_post_id||null;
+    state.savedDraft=ps.saved_draft||null;
+    draft=state.savedDraft?Object.assign(emptyDraft(),state.savedDraft):emptyDraft();
+    if(Array.isArray(ps.recent_searches))state.recentSearches=ps.recent_searches;
+    if(isObj(ps.chat_drafts))state.chatDrafts=ps.chat_drafts;
+    if(Array.isArray(ps.grok_msgs))state.grokMsgs=ps.grok_msgs;
+  }
+
+  if(data.communities&&data.communities.length){
+    var memberCounts=countBy(data.communityMembers||[],"community_id");
+    var myMemberships={};
+    (data.communityMembers||[]).forEach(function(m){if(m.user_id===cloud.user.id)myMemberships[m.community_id]=m;});
+    var remoteCommunities=data.communities.map(function(c){
+      return {id:c.id,name:c.name,desc:c.description||"",hue:c.hue==null?210:c.hue,
+        members:memberCounts[c.id]||0,joined:!!myMemberships[c.id]||c.owner_id===cloud.user.id,
+        owner:c.owner_id===cloud.user.id,remote:true};
+    });
+    var remoteCommunityIds={};remoteCommunities.forEach(function(c){remoteCommunityIds[c.id]=true;});
+    state.communities=remoteCommunities.concat(state.communities.filter(function(c){return !remoteCommunityIds[c.id];}));
+    cloud.remoteCommunityIds=remoteCommunityIds;
+  }
+  cloud.remoteScheduledIds={};
+  var remoteScheduled=data.scheduled.map(function(x){
+    cloud.remoteScheduledIds[x.id]=true;
+    var payload=isObj(x.payload)?x.payload:{};
+    return Object.assign({},payload,{id:x.id,at:cloudDateMs(x.publish_at)});
+  });
+  var localScheduled=state.scheduled.filter(function(x){return !cloud.remoteScheduledIds[x.id];});
+  state.scheduled=remoteScheduled.concat(localScheduled).sort(function(a,b){return a.at-b.at;});
+
+  state.notifs=data.notifications.map(function(n){
+    var icons={like:"💙",follow:"👤",repost:"🔁",reply:"💬",message:"✉️",system:"⭐"};
+    return {
+      id:n.id,icon:icons[n.type]||"🔔",text:n.text||"",handle:n.actor_handle||"",
+      postId:n.post_id||null,verified:false,type:n.type||"system",
+      ts:cloudDateMs(n.created_at),read:!!n.read_at
+    };
+  });
+
+  var convosByHandle={};
+  cloud.remoteMessageIds={};
+  data.messages.forEach(function(m){
+    cloud.remoteMessageIds[m.id]=true;
+    var otherId=m.sender_id===cloud.user.id?m.recipient_id:m.sender_id;
+    var other=cloud.profilesById[otherId];
+    if(!other)return;
+    if(!convosByHandle[other.handle])convosByHandle[other.handle]={id:"cloud-"+other.handle,handle:other.handle,muted:false,msgs:[]};
+    var media=sanitizeMedia(m.media);
+    convosByHandle[other.handle].msgs.push({
+      id:m.id,from:m.sender_id===cloud.user.id?"me":"them",text:m.body||"",
+      media:media&&media.type!=="video"?media:null,ts:cloudDateMs(m.created_at),
+      reaction:m.reaction||"",read:m.sender_id===cloud.user.id?true:!!m.read_at
+    });
+  });
+  var localConvos=state.convos.filter(function(c){
+    return !cloud.profilesByHandle[c.handle]&&c.msgs.some(function(m){return m.from==="me";});
+  });
+  state.convos=Object.keys(convosByHandle).map(function(h){return convosByHandle[h];}).concat(localConvos)
+    .sort(function(a,b){
+      var at=a.msgs.length?a.msgs[a.msgs.length-1].ts:0,bt=b.msgs.length?b.msgs[b.msgs.length-1].ts:0;
+      return bt-at;
+    });
+
+  state=sanitizeState(state);
+  applySettings();
+  saveLocalOnly();
+}
+function migrateLocalToCloud(){
+  var meta=cloudMeta();meta.migrationDecision="uploaded";meta.localOnlyPostIds={};saveCloudMeta(meta);
+  cloud.pendingMigration=null;
+  pushCloudState(true).then(function(){return pullCloudState(false);})
+    .then(function(){toast("อัปโหลดข้อมูลของคุณขึ้นบัญชีแล้ว ข้อมูลตัวอย่างไม่ได้ถูกอัปโหลด");renderAll();})
+    .catch(function(err){toast("ย้ายข้อมูลไม่สำเร็จ: "+cloudErrorText(err),true);});
+}
+function skipLocalMigration(){
+  var meta=cloudMeta();meta.migrationDecision="skipped";meta.localOnlyPostIds={};
+  state.posts.forEach(function(p){if(p.mine&&!cloud.remotePostIds[p.id])meta.localOnlyPostIds[p.id]=true;});
+  saveCloudMeta(meta);
+  cloud.pendingMigration=null;
+  pullCloudState(false).then(function(){toast("ใช้ข้อมูลบนคลาวด์เป็นหลักแล้ว โพสต์เดิมในเครื่องยังอยู่เฉพาะเครื่องนี้");renderAll();})
+    .catch(function(err){toast(cloudErrorText(err),true);});
+}
+function dataUrlToBlob(dataUrl){
+  return fetch(dataUrl).then(function(r){return r.blob();});
+}
+function uploadCloudMedia(src,bucket,pathBase){
+  if(!src||!/^data:/.test(src))return Promise.resolve(src||null);
+  return dataUrlToBlob(src).then(function(blob){
+    var ext=(blob.type.split("/")[1]||"bin").replace("jpeg","jpg");
+    var path=cloud.user.id+"/"+pathBase+"."+ext;
+    return cloud.client.storage.from(bucket).upload(path,blob,{upsert:true,contentType:blob.type})
+      .then(function(result){
+        if(result.error)throw result.error;
+        var pub=cloud.client.storage.from(bucket).getPublicUrl(path);
+        return pub&&pub.data?pub.data.publicUrl:null;
+      });
+  });
+}
+function uploadMediaList(list,pathBase){
+  var out=[];
+  var chain=Promise.resolve();
+  (list||[]).forEach(function(media,i){
+    chain=chain.then(function(){
+      if(!media||!media.src||!/^data:/.test(media.src)){out.push(media);return;}
+      return uploadCloudMedia(media.src,"media",pathBase+"-"+i).then(function(url){
+        var copy=Object.assign({},media);copy.src=url;out.push(copy);
+      });
+    });
+  });
+  return chain.then(function(){return out;});
+}
+function cloudUpsert(table,rows,options){
+  if(!rows||!rows.length)return Promise.resolve();
+  return cloud.client.from(table).upsert(rows,options||{}).then(function(result){
+    if(result.error)throw result.error;
+  });
+}
+function cloudDelete(table,match){
+  var q=cloud.client.from(table).delete();
+  Object.keys(match).forEach(function(k){q=q.eq(k,match[k]);});
+  return q.then(function(result){if(result.error)throw result.error;});
+}
+function pushCloudState(manual){
+  if(!cloud.client||!cloud.user||cloud.syncing||cloud.pendingMigration)return Promise.resolve();
+  cloud.syncing=true;cloud.suppress=true;
+  setCloudStatus("working","กำลัง sync ขึ้น Supabase…");
+  var meta=cloudMeta(),localOnly=meta.localOnlyPostIds||{};
+  var chain=Promise.resolve();
+
+  chain=chain.then(function(){
+    return Promise.all([
+      uploadCloudMedia(state.me.avatar,"avatars","avatar"),
+      uploadCloudMedia(state.me.coverImg,"covers","cover")
+    ]);
+  }).then(function(urls){
+    if(urls[0])state.me.avatar=urls[0];
+    if(urls[1])state.me.coverImg=urls[1];
+    return cloud.client.from("profiles").update({
+      display_name:state.me.name,bio:state.me.bio||"",hue:state.me.hue,
+      avatar_url:state.me.avatar||null,cover_url:state.me.coverImg||null,cover_hue:state.me.coverHue,
+      location:state.me.location||"",website:state.me.website||""
+    }).eq("id",cloud.user.id).select("*").single();
+  }).then(function(result){
+    if(result.error)throw result.error;
+    cloud.profile=result.data;
+    cloud.profilesById[result.data.id]=result.data;
+    cloud.profilesByHandle[result.data.handle]=result.data;
+  });
+
+  var ownPosts=state.posts.filter(function(p){return p.mine&&!localOnly[p.id]&&!/^s[1-8]$/.test(p.id);});
+  chain=chain.then(function(){
+    var rows=[],mediaChain=Promise.resolve();
+    ownPosts.forEach(function(p){
+      mediaChain=mediaChain.then(function(){
+        return uploadMediaList(p.mediaList&&p.mediaList.length?p.mediaList:(p.media?[p.media]:[]),"posts/"+p.id);
+      }).then(function(mediaList){
+        p.mediaList=mediaList;p.media=mediaList[0]||null;
+        rows.push({
+          id:p.id,author_id:cloud.user.id,author_handle:state.me.handle,body:p.text||"",
+          media:mediaList,poll:p.poll?{options:p.poll.options.map(function(o){return {text:o.text};}),endsAt:p.poll.endsAt||null,durationMs:p.poll.durationMs||86400000}:null,
+          location:p.location||"",quote_post_id:p.quoteId&&cloud.remotePostIds[p.quoteId]?p.quoteId:null,
+          community_id:p.communityId||null,reply_permission:p.replyTo||"everyone",
+          view_count:p.views||0,created_at:new Date(p.ts).toISOString(),
+          edited_at:p.editedAt?new Date(p.editedAt).toISOString():null,deleted_at:null
+        });
+      });
+    });
+    return mediaChain.then(function(){return cloudUpsert("posts",rows,{onConflict:"id"});});
+  }).then(function(){
+    ownPosts.forEach(function(p){cloud.remotePostIds[p.id]=true;});
+    var synced=meta.syncedPostIds||{},current={};
+    ownPosts.forEach(function(p){current[p.id]=true;});
+    var deletions=Object.keys(synced).filter(function(id){return !current[id]&&!localOnly[id];});
+    var delChain=Promise.resolve();
+    deletions.forEach(function(id){
+      delChain=delChain.then(function(){
+        return cloud.client.from("posts").update({deleted_at:new Date().toISOString()})
+          .eq("id",id).eq("author_id",cloud.user.id)
+          .then(function(result){if(result.error)throw result.error;delete cloud.remotePostIds[id];});
+      });
+    });
+    return delChain.then(function(){meta.syncedPostIds=current;saveCloudMeta(meta);});
+  });
+
+  chain=chain.then(function(){
+    var rows=[];
+    state.posts.forEach(function(p){
+      if(!cloud.remotePostIds[p.id])return;
+      p.replies.forEach(function(r){
+        if(r.handle!==state.me.handle)return;
+        rows.push({id:r.id,post_id:p.id,author_id:cloud.user.id,author_handle:state.me.handle,
+          body:r.text,created_at:new Date(r.ts).toISOString(),deleted_at:null});
+      });
+    });
+    return cloudUpsert("replies",rows,{onConflict:"id"}).then(function(){
+      var synced=meta.syncedReplyIds||{},current={};
+      rows.forEach(function(r){current[r.id]=true;cloud.remoteReplyIds[r.id]=true;});
+      var delChain=Promise.resolve();
+      Object.keys(synced).filter(function(id){return !current[id];}).forEach(function(id){
+        delChain=delChain.then(function(){
+          return cloud.client.from("replies").update({deleted_at:new Date().toISOString()})
+            .eq("id",id).eq("author_id",cloud.user.id)
+            .then(function(result){if(result.error)throw result.error;});
+        });
+      });
+      return delChain.then(function(){meta.syncedReplyIds=current;saveCloudMeta(meta);});
+    });
+  });
+
+  chain=chain.then(function(){
+    var jobs=[];
+    state.posts.forEach(function(p){
+      if(!cloud.remotePostIds[p.id])return;
+      [["post_likes",p.liked],["post_reposts",p.reposted],["post_bookmarks",p.bookmarked]].forEach(function(pair){
+        if(pair[1])jobs.push(cloudUpsert(pair[0],[{user_id:cloud.user.id,post_id:p.id}],{onConflict:"user_id,post_id"}));
+        else jobs.push(cloudDelete(pair[0],{user_id:cloud.user.id,post_id:p.id}));
+      });
+      if(p.poll&&p.poll.myVote!=null)jobs.push(cloudUpsert("poll_votes",[{user_id:cloud.user.id,post_id:p.id,option_index:p.poll.myVote}],{onConflict:"user_id,post_id"}));
+      else jobs.push(cloudDelete("poll_votes",{user_id:cloud.user.id,post_id:p.id}));
+      p.replies.forEach(function(r){
+        if(!cloud.remoteReplyIds[r.id])return;
+        if(r.liked)jobs.push(cloudUpsert("reply_likes",[{user_id:cloud.user.id,reply_id:r.id}],{onConflict:"user_id,reply_id"}));
+        else jobs.push(cloudDelete("reply_likes",{user_id:cloud.user.id,reply_id:r.id}));
+      });
+    });
+    return Promise.all(jobs);
+  });
+
+  chain=chain.then(function(){
+    var jobs=[],current={};
+    state.me.following.forEach(function(handle){
+      var profile=cloud.profilesByHandle[handle];
+      if(!profile||profile.id===cloud.user.id)return;
+      current[handle]=true;
+      jobs.push(cloudUpsert("follows",[{follower_id:cloud.user.id,following_id:profile.id,following_handle:handle}],{onConflict:"follower_id,following_id"}));
+    });
+    Object.keys(cloud.remoteFollowing).forEach(function(handle){
+      var profile=cloud.profilesByHandle[handle];
+      if(profile&&!current[handle])jobs.push(cloudDelete("follows",{follower_id:cloud.user.id,following_id:profile.id}));
+    });
+    return Promise.all(jobs).then(function(){cloud.remoteFollowing=current;});
+  });
+
+  chain=chain.then(function(){
+    var owned=state.communities.filter(function(c){return c.owner;}).map(function(c){
+      return {id:c.id,name:c.name,description:c.desc||"",hue:c.hue,owner_id:cloud.user.id};
+    });
+    return cloudUpsert("communities",owned,{onConflict:"id"}).then(function(){
+      var jobs=[];
+      state.communities.forEach(function(c){
+        var isRemote=c.remote||c.owner||(cloud.remoteCommunityIds&&cloud.remoteCommunityIds[c.id]);
+        if(!isRemote)return;
+        if(c.joined||c.owner)jobs.push(cloudUpsert("community_members",[{community_id:c.id,user_id:cloud.user.id,role:c.owner?"owner":"member"}],{onConflict:"community_id,user_id"}));
+        else jobs.push(cloudDelete("community_members",{community_id:c.id,user_id:cloud.user.id}));
+      });
+      return Promise.all(jobs);
+    });
+  });
+  chain=chain.then(function(){
+    return cloudUpsert("user_private_state",[{
+      user_id:cloud.user.id,settings:state.settings,lists:state.lists,communities:state.communities,
+      muted:state.muted,blocked:state.blocked,reports:state.reports,
+      pinned_post_id:state.pinnedPostId,saved_draft:state.savedDraft,
+      recent_searches:state.recentSearches,chat_drafts:state.chatDrafts,grok_msgs:state.grokMsgs,
+      migrated_local_at:meta.migrationDecision==="uploaded"?new Date().toISOString():null
+    }],{onConflict:"user_id"});
+  });
+
+  chain=chain.then(function(){
+    var rows=state.scheduled.map(function(x){
+      var payload=Object.assign({},x);delete payload.at;
+      return {id:x.id,user_id:cloud.user.id,payload:payload,publish_at:new Date(x.at).toISOString(),published_at:null};
+    });
+    return cloudUpsert("scheduled_posts",rows,{onConflict:"id"}).then(function(){
+      var current={};rows.forEach(function(r){current[r.id]=true;cloud.remoteScheduledIds[r.id]=true;});
+      var jobs=Object.keys(cloud.remoteScheduledIds).filter(function(id){return !current[id];})
+        .map(function(id){return cloudDelete("scheduled_posts",{id:id,user_id:cloud.user.id});});
+      return Promise.all(jobs).then(function(){cloud.remoteScheduledIds=current;});
+    });
+  });
+
+  chain=chain.then(function(){return pushCloudMessages(meta);});
+  chain=chain.then(function(){
+    var jobs=state.notifs.filter(function(n){return n.read;}).map(function(n){
+      return cloud.client.from("notifications").update({read_at:new Date().toISOString()})
+        .eq("id",n.id).eq("user_id",cloud.user.id)
+        .then(function(result){if(result.error)throw result.error;});
+    });
+    return Promise.all(jobs);
+  });
+
+  return chain.then(function(){
+    cloud.syncing=false;cloud.suppress=false;
+    saveLocalOnly();
+    setCloudStatus("synced","sync แล้ว");
+    if(manual)toast("sync ข้ามเครื่องแล้ว");
+  }).catch(function(err){
+    cloud.syncing=false;cloud.suppress=false;
+    setCloudStatus("error","sync ไม่สำเร็จ: "+cloudErrorText(err));
+    throw err;
+  });
+}
+function ensureCloudConversation(otherId){
+  return cloud.client.rpc("get_or_create_conversation",{p_other_id:otherId})
+    .then(function(result){
+      if(result.error)throw result.error;
+      return Array.isArray(result.data)?result.data[0]:result.data;
+    });
+}
+function incrementCloudPostView(postId){
+  if(!cloud.client||!cloud.user||!cloud.remotePostIds[postId])return;
+  cloud.client.rpc("increment_post_views",{p_post_id:postId}).then(function(result){
+    if(result&&result.error)console.warn("increment_post_views failed",result.error.message);
+  }).catch(function(){});
+}
+function pushCloudMessages(meta){
+  var chain=Promise.resolve(),current={};
+  state.convos.forEach(function(convo){
+    var other=cloud.profilesByHandle[convo.handle];
+    if(!other||other.id===cloud.user.id)return;
+    chain=chain.then(function(){return ensureCloudConversation(other.id);})
+      .then(function(conversation){
+        var rows=[],mediaChain=Promise.resolve();
+        convo.msgs.forEach(function(m){
+          if(m.from!=="me")return;
+          mediaChain=mediaChain.then(function(){
+            if(m.media&&m.media.src&&/^data:/.test(m.media.src)){
+              return uploadCloudMedia(m.media.src,"media","messages/"+m.id).then(function(url){
+                m.media=Object.assign({},m.media,{src:url});
+              });
+            }
+          }).then(function(){
+            current[m.id]=true;
+            rows.push({
+              id:m.id,conversation_id:conversation.id,sender_id:cloud.user.id,recipient_id:other.id,
+              body:m.text||"",media:m.media||null,reaction:m.reaction||"",
+              created_at:new Date(m.ts).toISOString(),deleted_at:null
+            });
+          });
+        });
+        return mediaChain.then(function(){return cloudUpsert("messages",rows,{onConflict:"id"});});
+      });
+  });
+  return chain.then(function(){
+    var synced=meta.syncedMessageIds||{},jobs=[];
+    Object.keys(current).forEach(function(id){cloud.remoteMessageIds[id]=true;});
+    Object.keys(synced).filter(function(id){return !current[id];}).forEach(function(id){
+      jobs.push(cloud.client.from("messages").update({deleted_at:new Date().toISOString()})
+        .eq("id",id).eq("sender_id",cloud.user.id)
+        .then(function(result){if(result.error)throw result.error;}));
+    });
+    state.convos.forEach(function(convo){
+      convo.msgs.forEach(function(m){
+        if(m.from==="them"&&cloud.remoteMessageIds[m.id]&&(m.read||m.reaction)){
+          jobs.push(cloud.client.from("messages").update({
+            read_at:m.read?new Date().toISOString():null,reaction:m.reaction||""
+          }).eq("id",m.id).eq("recipient_id",cloud.user.id)
+            .then(function(result){if(result.error)throw result.error;}));
+        }
+      });
+    });
+    return Promise.all(jobs).then(function(){meta.syncedMessageIds=current;saveCloudMeta(meta);});
+  });
+}
+window.XFeedCloud={
+  getStatus:function(){return {configured:cloud.configured,status:cloud.status,message:cloud.message,user:cloud.user?{id:cloud.user.id,email:cloud.user.email}:null,profile:cloud.profile};},
+  syncNow:function(){return pushCloudState(false);},
+  pullNow:function(){return pullCloudState(false);},
+  signOut:function(){return cloud.client?cloud.client.auth.signOut():Promise.resolve();}
+};
+
+
 /* ---------------- init ---------------- */
 function applyHash(){
   rememberScroll();
@@ -3131,10 +4005,15 @@ function applyHash(){
   var y=scrollPositions[currentRouteKey];
   window.scrollTo(0,typeof y==="number"?y:0);
 }
-window.addEventListener("hashchange",applyHash);
+window.addEventListener("hashchange",function(){
+  if(/(?:^|[#&?])(access_token|refresh_token|error_description|type=recovery)=/.test(location.hash))return;
+  applyHash();
+});
 var publishedOnLoad=publishDueScheduled(true);
 applySettings();
-applyHash();
+if(!/(?:access_token|refresh_token|error_description|type=recovery)=/.test(location.hash))applyHash();
+else renderAll();
+initCloud();
 if(publishedOnLoad)
   toast("โพสต์ที่ตั้งเวลาไว้ "+publishedOnLoad+" รายการเผยแพร่แล้ว",false,"ดูฟีด",function(){go("home");});
 setInterval(function(){publishDueScheduled(false);},20000);

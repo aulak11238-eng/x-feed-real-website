@@ -28,7 +28,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 2. ลากโฟลเดอร์ที่มี `index.html` วางในหน้า deploy (Netlify Drop / Vercel / Cloudflare Pages Direct Upload)
 3. ระบบจะสร้าง URL ให้ทันที เช่น `https://ชื่อเว็บ.netlify.app`
 
-ไม่ต้องตั้งค่า build command และไม่ต้องมีเซิร์ฟเวอร์หลังบ้าน
+ไม่ต้องตั้งค่า build command ส่วนระบบบัญชี/sync เป็นตัวเลือกเสริมผ่าน Supabase ตามหัวข้อด้านล่าง
 
 ## ฟีเจอร์
 
@@ -56,9 +56,9 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 
 ## ข้อจำกัดที่ควรรู้
 
-- เป็นเว็บ static ข้อมูลทั้งหมด (โพสต์ ฉบับร่าง การตั้งค่า ข้อความ รายการ และชุมชน) เก็บใน `localStorage`
-  ของเบราว์เซอร์เครื่องนั้นเท่านั้น ไม่ sync ข้ามเครื่องหรือข้ามเบราว์เซอร์
-  และถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลในเว็บจะหายไปด้วย
+- ถ้ายังไม่เติม Supabase config หรือยังไม่เข้าสู่ระบบ ข้อมูลจะเก็บใน `localStorage`
+  ของเบราว์เซอร์เครื่องนั้นเท่านั้น ไม่ sync ข้ามเครื่อง และหายเมื่อล้างข้อมูลเบราว์เซอร์
+  เมื่อเชื่อม Supabase และ login แล้ว ข้อมูลหลักจะ sync ผ่าน backend ตามหัวข้อระบบบัญชีด้านล่าง
 - โพสต์ตั้งเวลาจะเผยแพร่เมื่อถึงเวลาขณะเปิดเว็บอยู่ หรือเมื่อเปิดเว็บครั้งถัดไป
   หลังเลยเวลาแล้วเท่านั้น ถ้าปิดเว็บไว้ โพสต์จะไม่ถูกเผยแพร่เองระหว่างนั้น
 - สื่อที่แนบถูกเก็บเป็น data URL ในเครื่อง จึงจำกัดขนาดไฟล์และงบพื้นที่รวมไว้เพื่อไม่ให้เกินโควตา
@@ -67,3 +67,41 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - บัญชี โพสต์ตัวอย่าง ชุมชนตัวอย่าง และการตอบกลับอัตโนมัติเป็นข้อมูลสมมติในเครื่อง
   ไม่เชื่อมกับบัญชี X จริง ไม่ส่งรายงานไป X และไม่ใช่ Grok/Premium จริง
 - เว็บใช้ไอคอน SVG และภาพนามธรรมที่สร้างในไฟล์ ไม่ใช้โลโก้ X จริง ภาพบุคคลจริง หรือสื่อภายนอก
+
+## ระบบบัญชีและ sync ข้ามเครื่อง (Supabase)
+
+โค้ดเตรียมเชื่อม Supabase ไว้แล้ว แต่ **ยังไม่เปิดใช้งานจนกว่าจะเติม config ของ project จริง**
+ถ้าเว้น config ว่าง เว็บจะทำงานแบบ local mode เดิมและแสดงสถานะชัดเจนในหน้า Settings
+
+เมื่อเชื่อม project จริงและเข้าสู่ระบบ ระบบรองรับ:
+
+- สมัครบัญชีด้วยอีเมล/รหัสผ่าน, เข้าสู่ระบบ, ออกจากระบบ, magic link และลืม/ตั้งรหัสผ่านใหม่
+- สร้างโปรไฟล์และ @handle ไม่ซ้ำ (3–15 ตัวอักษร)
+- sync โปรไฟล์ โพสต์ reply like repost bookmark follow poll vote และการตั้งค่าข้ามเครื่อง
+- sync notifications, messages ระหว่างผู้ใช้จริง, lists, communities, scheduled posts, draft, muted/blocked/reports ผ่านตาราง/private state
+- อัปโหลด avatar/cover/media ไป Supabase Storage เมื่อ sync
+- Realtime subscription สำหรับโพสต์ โปรไฟล์ ปฏิสัมพันธ์ ข้อความ การแจ้งเตือน และการตั้งค่า
+- ถ้ามีโพสต์ของตัวเองใน localStorage เดิม เว็บจะถามก่อนอัปโหลดขึ้นบัญชี และไม่ upload โพสต์ตัวอย่าง
+
+### เปิดใช้งาน
+
+1. สร้าง Supabase project
+2. รัน [`supabase/schema.sql`](supabase/schema.sql) ใน SQL Editor
+3. ตั้ง Auth Site URL เป็น `https://aulak11238-eng.github.io/x-feed-real-website/`
+   และเพิ่ม Redirect URL เดียวกัน รวมถึง `http://localhost:*` ถ้าจะทดสอบ local
+4. เติม Project URL และ publishable/anon key ใน `window.XFEED_SUPABASE_CONFIG` ที่ต้นไฟล์ `index.html`
+   ดูรูปแบบใน [`config.example.js`](config.example.js)
+5. อัปโหลด `index.html` ขึ้น GitHub Pages แล้วทดสอบสมัคร/เข้าสู่ระบบจากสองเบราว์เซอร์หรือสองเครื่อง
+
+รายละเอียดลำดับตั้งค่า RLS, Storage, Realtime, backup และ rollback อยู่ใน
+[`supabase/README.md`](supabase/README.md)
+
+> ใช้เฉพาะ publishable/anon key ใน frontend เท่านั้น ห้ามใส่ `service_role` key,
+> secret key หรือรหัสผ่านฐานข้อมูลลงใน repo เด็ดขาด ความปลอดภัยของข้อมูลพึ่ง Row Level Security ใน schema
+
+### ข้อจำกัดของ backend เวอร์ชันเตรียมเชื่อม
+
+- ยังไม่ได้ยืนยันกับ Supabase project จริง ต้องรัน schema และทดสอบสอง session หลังเติม config
+- Scheduled posts sync คิวข้ามเครื่อง แต่ยังเผยแพร่เมื่อมีเว็บเปิดอยู่หรือเปิดเว็บครั้งถัดไป ไม่มี server cron/push notification
+- Grok, Premium, เทรนด์ และบัญชี/โพสต์ตัวอย่างยังเป็น simulation/local data ไม่ใช่บริการจริง
+- Report/block/mute sync เป็นค่าของบัญชี แต่ยังไม่มีระบบผู้ดูแลหรือการบังคับใช้ฝั่งเซิร์ฟเวอร์แบบแพลตฟอร์มจริง

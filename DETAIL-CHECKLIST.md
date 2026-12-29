@@ -2,12 +2,12 @@
 
 เอกสารนี้บันทึกผล exhaustive audit ของ `index.html` แบบ static single-file
 เป้าหมายคือตรวจทุก surface, ทุกขั้นตอน, ทุก state สำคัญ และระบุข้อจำกัดตามจริง
-เว็บนี้ **ไม่ใช่ X จริงและไม่เหมือน X 100%** เพราะไม่มีเซิร์ฟเวอร์ บัญชีจริง หรือบริการภายนอก
+เว็บนี้ **ไม่ใช่ X จริงและไม่เหมือน X 100%** โค้ดเตรียมเชื่อม Supabase ไว้แล้ว แต่ยังไม่เปิด backend จนกว่าจะเติม config ของ project จริง
 
 - Live URL: https://aulak11238-eng.github.io/x-feed-real-website/
 - Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - ไฟล์หลัก: `index.html`
-- ข้อมูล: `localStorage` ของเบราว์เซอร์และเครื่องที่เปิดเว็บเท่านั้น
+- ข้อมูล: local mode ใช้ `localStorage`; เมื่อเติม Supabase config และ login จะ sync ข้อมูลหลักผ่าน Postgres/Storage/Realtime
 
 ## สถานะที่ใช้ในเอกสาร
 
@@ -33,7 +33,7 @@
 - ✅ Loading เริ่มต้นมีข้อความกำลังโหลด และ `<noscript>` แจ้งให้เปิด JavaScript
 - ✅ Empty states ทุกหน้าหลักมีคำอธิบายและทางไปต่อ
 - ⚠️ Offline: ฟังก์ชันในเครื่องยังใช้ได้และมี toast/สถานะเครือข่าย แต่ไม่มี service worker เพราะเป็นไฟล์เดียวบน static hosting และไม่ได้แยกไฟล์ service worker
-- ❌ Push notification, realtime feed, sync ข้ามเครื่อง ทำไม่ได้โดยไม่มีเซิร์ฟเวอร์
+- ⚠️ Push notification ยังไม่มี; realtime feed/sync ข้ามเครื่องเตรียมไว้ผ่าน Supabase แต่ต้องเชื่อม project จริงก่อนจึงจะใช้งานได้
 
 ## 2. Home, composer, post, thread
 
@@ -238,7 +238,7 @@
 
 ## 8. Performance และ responsive
 
-- ✅ ไม่มี CDN, external font, external image หรือ external script
+- ✅ Local mode ไม่มี CDN/external asset; เมื่อเปิด Supabase จะโหลด supabase-js จาก jsDelivr และเชื่อม `*.supabase.co` เท่านั้นตาม CSP
 - ✅ รูปใช้ lazy loading/async decoding
 - ✅ Canvas หยุดเมื่อออกนอกจอ
 - ✅ Search render debounce และรักษาโฟกัส/ตำแหน่งเคอร์เซอร์
@@ -301,3 +301,50 @@
 - ⚠️ วิดีโอตัวอย่างเป็น canvas animation ไม่ใช่ไฟล์วิดีโอจริง
 - ⚠️ การจัดอันดับฟีดเป็นสูตรในเครื่อง ไม่ใช่อัลกอริทึมของ X
 - ⚠️ Import/export เป็นการย้ายข้อมูลด้วยตนเองและไฟล์อาจมีข้อมูลส่วนตัว
+
+
+## 11. Supabase account + cross-device sync (เตรียมพร้อม deploy)
+
+### Frontend
+
+- ✅ มี public config placeholder `window.XFEED_SUPABASE_CONFIG.url` และ `publishableKey` ที่ต้น `index.html`
+- ✅ ถ้า config ว่าง/ไม่ถูกต้อง เว็บคง local mode เดิม ไม่โหลด Supabase client และแสดงสถานะใน Settings/right rail
+- ✅ ปฏิเสธ config ที่เป็น service_role/secret โดยตรวจรูปแบบ key ก่อนเชื่อม
+- ✅ Auth UI: สมัครอีเมล/รหัสผ่าน, login, logout, magic link, forgot/reset password
+- ✅ สร้าง profile/@handle ไม่ซ้ำ 3–15 ตัวอักษร และ fallback handle เมื่อชนกันในกรณี login ครั้งแรก
+- ✅ Pull/merge profiles, posts, replies, likes, reposts, bookmarks, poll votes, reply likes, follows
+- ✅ Push โพสต์/reply ของตัวเอง, soft-delete โพสต์/reply/ข้อความที่เคย sync, interactions, follows
+- ✅ Sync settings, lists, communities, draft, recent searches, chat drafts, muted/blocked/reports, pinned post ผ่าน `user_private_state` และตาราง communities/community_members
+- ✅ Sync scheduled queue, notifications read state และ messages ระหว่างผู้ใช้จริง
+- ✅ Upload avatar/cover/post media/message media ที่เป็น data URL ไป Storage buckets `avatars`, `covers`, `media`
+- ✅ Realtime subscription แล้ว pull ข้อมูลล่าสุดแบบ debounce เมื่อมีการเปลี่ยนแปลง
+- ✅ Migration prompt: ถามก่อนอัปโหลดโพสต์/คิวของตัวเองจาก localStorage, ไม่ upload seed posts, เลือกใช้ข้อมูลคลาวด์อย่างเดียวได้โดยโพสต์เดิมยังอยู่เฉพาะเครื่อง
+- ✅ สถานะ sync/error/last sync และปุ่ม sync/pull ทันทีใน Settings
+- ✅ `window.XFeedCloud` สำหรับตรวจสถานะ/sync/pull/signOut โดยไม่เปิดเผย key
+
+### Backend schema
+
+- ✅ `supabase/schema.sql`: 16 ตาราง, RLS ทุกตาราง, policies, indexes/constraints/triggers
+- ✅ Notification triggers สำหรับ like/repost/reply/follow/message โดย client insert notification ให้คนอื่นเองไม่ได้
+- ✅ Storage buckets `avatars`, `covers`, `media` public read และเขียนเฉพาะโฟลเดอร์ของผู้ใช้
+- ✅ Realtime publication แบบตรวจก่อนเพิ่มตาราง
+- ✅ RPC `is_handle_available`, `ensure_profile`, `increment_post_views`, `get_or_create_conversation`
+- ✅ SQL idempotent เท่าที่ทำได้และ parse ด้วย PostgreSQL grammar ผ่าน 220 statements
+- ⚠️ ยังไม่ได้รัน schema บน Supabase project จริง จึงต้องยืนยัน Auth/Storage/Realtime/RLS ตอน deploy ครั้งแรก
+
+### Mock/local tests เพิ่มเติม
+
+ทดสอบด้วย Chromium/Playwright และ mock Supabase client ในเครื่อง **19/19 checks ผ่าน**:
+
+- Local mode render, สถานะ config missing, modal วิธีเชื่อม, โพสต์ local, mobile overflow, console errors
+- Migration prompt, upload โพสต์ของตัวเอง, ไม่ upload seed posts
+- Pull โพสต์จากผู้ใช้อื่น, like sync, สร้างโพสต์แล้ว sync, settings sync
+- จำลองข้อมูลเปลี่ยนจาก session ที่สองแล้ว pull เห็นโพสต์ใหม่
+- Desktop และ 320px ไม่มี horizontal overflow, ไม่มี console/page error
+
+### ยังต้องทำกับ project จริง
+
+- ❌ ยังไม่มี Supabase Project URL + publishable/anon key จึงยังอ้างไม่ได้ว่า sync ใช้งานจริง
+- ❌ ต้องรัน `supabase/schema.sql`, ตั้ง Auth Site/Redirect URLs และทดสอบสมัคร/login สอง session/สองเครื่อง
+- ⚠️ Scheduled posts ยังไม่มี server cron และไม่มี push notification
+- ⚠️ Grok/Premium/เทรนด์/บัญชีตัวอย่างยังเป็น simulation/local data
