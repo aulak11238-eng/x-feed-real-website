@@ -962,3 +962,83 @@ grant execute on function public.is_handle_available(text) to anon, authenticate
 grant execute on function public.ensure_profile(text, text) to authenticated;
 grant execute on function public.increment_post_views(text) to anon, authenticated;
 grant execute on function public.get_or_create_conversation(uuid) to authenticated;
+-- Frontend sync uses upserts, which require UPDATE privilege even when the
+-- final operation is an insert/delete. RLS remains the row-level guard.
+
+grant select, insert, update, delete on table
+  public.profiles,
+  public.user_private_state,
+  public.communities,
+  public.community_members,
+  public.posts,
+  public.replies,
+  public.post_likes,
+  public.post_reposts,
+  public.post_bookmarks,
+  public.reply_likes,
+  public.poll_votes,
+  public.follows,
+  public.scheduled_posts,
+  public.conversations,
+  public.messages,
+  public.notifications
+to authenticated;
+-- Use the handle chosen in the signup form when it is valid and available.
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  requested_handle text;
+  base_handle text;
+  candidate text;
+  suffix int := 0;
+begin
+  requested_handle := regexp_replace(
+    coalesce(new.raw_user_meta_data ->> 'handle', ''),
+    '^@', ''
+  );
+
+  if requested_handle ~ '^[A-Za-z0-9_]{3,15}$'
+     and not exists (
+       select 1 from public.profiles p
+       where p.handle = requested_handle::citext
+     ) then
+    candidate := requested_handle;
+  else
+    base_handle := regexp_replace(
+      split_part(coalesce(new.email, 'user'), '@', 1),
+      '[^A-Za-z0-9_]', '', 'g'
+    );
+    if length(base_handle) < 3 then
+      base_handle := base_handle || 'user';
+    end if;
+    base_handle := left(base_handle, 12);
+    candidate := base_handle;
+    while exists (
+      select 1 from public.profiles p
+      where p.handle = candidate::citext
+    ) loop
+      suffix := suffix + 1;
+      candidate := left(base_handle, 15 - length(suffix::text)) || suffix::text;
+    end loop;
+  end if;
+
+  insert into public.profiles (id, handle, display_name)
+  values (
+    new.id,
+    candidate::citext,
+    coalesce(new.raw_user_meta_data ->> 'display_name', candidate)
+  )
+  on conflict (id) do nothing;
+
+  insert into public.user_private_state (user_id)
+  values (new.id)
+  on conflict (user_id) do nothing;
+
+  return new;
+end;
+$$;
