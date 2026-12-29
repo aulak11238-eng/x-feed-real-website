@@ -1,0 +1,169 @@
+# Supabase Backend สำหรับเว็บ X-like (GitHub Pages)
+
+เว็บ: <https://aulak11238-eng.github.io/x-feed-real-website/>
+
+โฟลเดอร์นี้มี 2 ไฟล์
+
+| ไฟล์ | ใช้ทำอะไร |
+|---|---|
+| `schema.sql` | สร้างตาราง, RLS, trigger, Storage bucket และ Realtime ทั้งหมดในครั้งเดียว |
+| `README.md` | คู่มือนี้ |
+
+หลักการทำงาน: เว็บเป็น static บน GitHub Pages ใช้ Supabase Auth
+(email/password + magic link) และ `supabase-js` โหลดเฉพาะเมื่อมี config
+ถ้าไม่มี config เว็บยังทำงานแบบ local mode เดิม (localStorage) ได้
+ข้อมูลจึง sync ข้ามเครื่อง/ข้ามเบราว์เซอร์ได้เมื่อ login บัญชีเดียวกัน
+
+---
+
+## 1) สร้าง Supabase project
+
+1. เข้า <https://supabase.com/dashboard> แล้วกด **New project**
+2. ตั้งชื่อ project เช่น `x-feed` เลือก region ใกล้ผู้ใช้ที่สุด
+   (เช่น Singapore) และตั้งรหัสผ่านฐานข้อมูล — **เก็บรหัสนี้ไว้เอง
+   ห้ามใส่ในเว็บหรือแชร์ให้ใคร**
+3. รอ project สร้างเสร็จ (ประมาณ 1–2 นาที)
+
+## 2) รัน SQL
+
+1. ใน Dashboard ไปที่ **SQL Editor** → **New query**
+2. เปิดไฟล์ `supabase/schema.sql` คัดลอก **ทั้งไฟล์** วางลงไป แล้วกด **Run**
+3. ตรวจผล:
+   - **Table Editor** เห็น 16 ตาราง และทุกตารางมี RLS เปิดอยู่
+   - **Storage** เห็น bucket `avatars`, `covers`, `media` (public)
+   - **Database → Replication** ตารางที่ระบุอยู่ใน `supabase_realtime`
+4. รันไฟล์ซ้ำได้ถ้าจำเป็น (เขียนแบบ idempotent: `create ... if not exists`,
+   ลบ policy/trigger เดิมก่อนสร้างใหม่, bucket ใช้ `on conflict`)
+   แต่การรันซ้ำจะไม่ลบข้อมูลเดิม
+
+> ถ้า Run แล้ว error ให้จดข้อความ error ทั้งบรรทัดไว้ก่อน
+> อย่ารันคำสั่งลบตาราง (`drop table`) เองโดยไม่สำรองข้อมูล
+
+## 3) ตั้งค่า Auth URL
+
+ไปที่ **Authentication → URL Configuration**
+
+| ช่อง | ค่า |
+|---|---|
+| Site URL | `https://aulak11238-eng.github.io/x-feed-real-website/` |
+| Redirect URLs | `https://aulak11238-eng.github.io/x-feed-real-website/**` |
+| Redirect URLs (เพิ่มอีกบรรทัด) | `http://localhost:8000/**` (สำหรับทดสอบในเครื่อง ปรับ port ตามที่ใช้จริง) |
+
+ถ้าไม่ตั้งค่านี้ ลิงก์ยืนยันอีเมลและ magic link จะพากลับมาที่เว็บไม่ได้
+
+## 4) เปิดวิธี login: email/password และ magic link
+
+ไปที่ **Authentication → Providers → Email**
+
+- เปิด **Enable Email provider**
+- **Confirm email**: แนะนำให้เปิดไว้ ผู้ใช้ต้องกดลิงก์ยืนยันในอีเมลก่อน login
+  ครั้งแรก (magic link ใช้ลิงก์ในอีเมลอยู่แล้ว)
+- ช่วงทดสอบภายใน ถ้าอีเมลยืนยันมาช้าหรือติด rate limit ของอีเมลฟรี
+  ปิด Confirm email ชั่วคราวได้ แต่ควรเปิดกลับก่อนเปิดให้คนอื่นใช้จริง
+- Magic link ไม่ต้องตั้งค่าเพิ่ม ใช้ `signInWithOtp` ฝั่งเว็บได้เลย
+  อย่าลืมส่ง `emailRedirectTo` เป็น URL ของเว็บ (ต้องอยู่ใน Redirect URLs ข้างบน)
+
+## 5) เอา Project URL + publishable/anon key ใส่เว็บ
+
+1. ไปที่ **Project Settings → API** (หรือ **Settings → API Keys**)
+2. คัดลอก 2 ค่า:
+   - **Project URL** เช่น `https://xxxxxxxx.supabase.co`
+   - **Publishable key** (ขึ้นต้น `sb_publishable_...`) หรือ **anon key**
+     แบบเดิม (JWT ขึ้นต้น `eyJ...`) — ใช้ตัวใดตัวหนึ่ง
+3. ใส่ 2 ค่านี้ในจุด config ของ `index.html` ที่เตรียมไว้
+   (placeholder `window.XFEED_SUPABASE_CONFIG.url` / `window.XFEED_SUPABASE_CONFIG.publishableKey` ที่ต้นไฟล์ `index.html`
+   หรือชื่อที่ระบุไว้ในโค้ดหน้าเว็บ) แล้ว commit/push ขึ้น GitHub Pages
+
+> ⚠️ **ห้ามใส่ `service_role` key ในเว็บเด็ดขาด**
+> คีย์นี้ข้าม RLS ได้ทั้งหมด ใครเปิดดูซอร์สเว็บก็คัดลอกไปลบ/แก้ข้อมูล
+> ของทุกคนได้ publishable/anon key ปลอดภัยที่จะเผยแพร่
+> เพราะทุกตารางมี RLS คุมสิทธิ์อยู่แล้ว
+
+## 6) โครงสร้างตาราง (ชื่อที่ frontend ใช้)
+
+| ตาราง | เก็บอะไร | ใครอ่านได้ |
+|---|---|---|
+| `profiles` | `id, handle, display_name, bio, hue, avatar_url, cover_url, cover_hue, location, website, premium, created_at, updated_at` | ทุกคน |
+| `user_private_state` | `user_id, settings, lists, communities (legacy), muted, blocked, reports, pinned_post_id, saved_draft, recent_searches, chat_drafts, grok_msgs, migrated_local_at, updated_at` (jsonb ตาม shape เดิม) | เจ้าของเท่านั้น |
+| `posts` | `id (text), author_id, author_handle, body, media (jsonb), poll (jsonb), location, quote_post_id, community_id, reply_permission, view_count, created_at, edited_at, deleted_at` | ทุกคน (ยกเว้นที่ลบแล้ว) |
+| `replies` | `id (text), post_id, author_id, author_handle, body, created_at, deleted_at` | ทุกคน (ยกเว้นที่ลบแล้ว) |
+| `post_likes` / `post_reposts` | `user_id, post_id, created_at` | ทุกคน (ใช้นับจำนวน) |
+| `post_bookmarks` | `user_id, post_id, created_at` | เจ้าของเท่านั้น |
+| `reply_likes` | `user_id, reply_id, created_at` | ทุกคน |
+| `poll_votes` | `user_id, post_id, option_index, created_at` | ทุกคน (ใช้นับคะแนน) |
+| `follows` | `follower_id, following_id, following_handle, created_at` | ทุกคน |
+| `scheduled_posts` | `id (text), user_id, payload (jsonb), publish_at, published_at, created_at` | เจ้าของเท่านั้น |
+| `conversations` | `id (uuid), participant_low, participant_high, created_at, updated_at` | ผู้ร่วมสนทนา |
+| `messages` | `id (text), conversation_id, sender_id, recipient_id, body, media (jsonb), reaction, read_at, created_at, deleted_at` | ผู้ร่วมสนทนา |
+| `notifications` | `id (uuid), user_id (ผู้รับ), actor_id, actor_handle, type, text, post_id, read_at, created_at` | ผู้รับเท่านั้น |
+| `communities` / `community_members` | ชุมชนสาธารณะแบบ normalized (`id` เป็น text ใช้ id เดิมได้) | ทุกคน |
+
+หมายเหตุการออกแบบ:
+
+- `posts.id`, `replies.id`, `messages.id`, `scheduled_posts.id` เป็น **text**
+  ตาม id เดิมของ frontend (เช่น `u...`, `s1`) ไม่ต้องแปลงเป็น uuid
+- `lists` ส่วนตัวเก็บใน `user_private_state.lists` (jsonb) เพื่อ sync ข้ามเครื่อง
+  โดยไม่ต้องแยกตาราง ส่วนชุมชนสาธารณะใช้ตาราง `communities` จริง
+  คอลัมน์ `user_private_state.communities` ไว้เก็บข้อมูลเดิมตอน migrate เท่านั้น
+- จำนวน like/repost/reply/follower นับฝั่ง client ด้วย aggregate query
+  (`select count`) ไม่เก็บตัวเลขซ้ำในตารางโพสต์ จะได้ไม่เพี้ยน
+- ยอดวิวเพิ่มผ่าน `rpc('increment_post_views', { p_post_id })` เท่านั้น
+- notification สร้างโดย trigger ฝั่ง server เมื่อมี like / repost / reply /
+  follow / message — client insert notification ให้คนอื่นเองไม่ได้
+- สมัคร Auth แล้ว trigger สร้าง `profiles` + `user_private_state` ให้อัตโนมัติ
+  (handle ชั่วคราวจากอีเมล แก้ทีหลังได้) หรือเรียก
+  `rpc('ensure_profile', { p_handle, p_display_name })` หลัง login
+  และเช็ก handle ว่างด้วย `rpc('is_handle_available', { p_handle })`
+- เปิดห้องแชทด้วย `rpc('get_or_create_conversation', { p_other_id })`
+- Storage: อัปโหลดไฟล์ไปที่ `<bucket>/<auth.uid()>/<ชื่อไฟล์>` เท่านั้น
+  เช่น `avatars/<uid>/avatar.png`, `media/<uid>/photo.jpg`
+  อ่านไฟล์ได้สาธารณะผ่าน public URL แต่เขียนทับโฟลเดอร์คนอื่นไม่ได้
+- Realtime เปิดสำหรับ `posts, replies, profiles, post_likes, post_reposts,
+  follows, messages, notifications, user_private_state`
+  และเคารพ RLS (เห็นเฉพาะแถวที่ตัวเองมีสิทธิ์)
+
+## 7) ทดสอบสอง session (ยืนยันว่า sync จริง)
+
+1. เปิดเว็บในเบราว์เซอร์ปกติ สมัครบัญชี A ด้วยอีเมลแรก ยืนยันอีเมล แล้ว login
+2. โพสต์ข้อความ เปลี่ยนชื่อ/รูปโปรไฟล์ กด bookmark และแก้ settings
+3. เปิดหน้าต่างไม่ระบุตัวตน (Incognito) หรือเบราว์เซอร์อีกตัว/มือถือ
+   login บัญชี A เดิม — ต้องเห็นโพสต์ โปรไฟล์ bookmark และ settings ชุดเดียวกัน
+4. สมัครบัญชี B ในอีก session แล้วให้ B กด like / follow / reply / ส่ง DM ถึง A
+5. กลับไป session A: ต้องเห็น notification และข้อความ DM
+   (ถ้า Realtime ทำงานจะเห็นโดยไม่ต้อง refresh)
+6. ลอง logout แล้วเปิดเว็บแบบไม่มี config / ไม่ login:
+   เว็บต้องยังใช้ local mode เดิมได้ ไม่พัง
+
+## 8) ข้อจำกัดที่ต้องรู้
+
+- **Scheduled posts**: schema เก็บโพสต์ตั้งเวลาไว้ให้ แต่ไม่มีตัวจับเวลา
+  ฝั่ง server — โพสต์จะถูกเผยแพร่เมื่อผู้ใช้เปิดเว็บหลังถึงเวลาเท่านั้น
+  (ถ้าต้องการให้โพสต์เองแม้ปิดเว็บ ต้องเพิ่ม `pg_cron` หรือ Edge Function ภายหลัง)
+- **Push notification**: ไม่มีในชุดนี้ มีเฉพาะ notification ในเว็บ
+  (ตาราง `notifications` + Realtime) การแจ้งเตือนบนมือถือต้องทำแยก
+- **Premium**: คอลัมน์ `profiles.premium` มี trigger กันไม่ให้ client
+  ตั้งเอง เปลี่ยนได้เฉพาะจาก SQL Editor / service_role
+  เช่น `update public.profiles set premium = true where handle = 'ชื่อผู้ใช้';`
+  ระบบจ่ายเงินจริงยังไม่ได้เชื่อม
+- **Grok**: ประวัติแชทเก็บใน `user_private_state.grok_msgs` เพื่อ sync
+  แต่ตัว AI ตอบจริงยังเป็นฝั่ง client/จำลอง ไม่ได้เรียก API ภายนอกผ่าน schema นี้
+- **อีเมลฟรีของ Supabase** มี rate limit ส่งอีเมลยืนยัน/magic link ต่อชั่วโมง
+  ถ้าใช้จริงจังควรตั้ง Custom SMTP ใน **Authentication → Emails**
+- โพสต์ seed/ตัวอย่างใน local mode ไม่มีแถวในฐานข้อมูลจริง
+  การ like/reply โพสต์ seed จากบัญชีจริงจะอ้างอิง `post_id` ที่ไม่มีอยู่
+  frontend ต้องแยกโพสต์ seed ออกจากโพสต์จริง หรือ seed ลงฐานข้อมูลก่อน
+
+## 9) Backup และ Rollback
+
+- **Backup**: Supabase แผนฟรีไม่มี point-in-time recovery
+  ก่อนแก้ schema ครั้งใหญ่ ให้ export ข้อมูลสำคัญจาก
+  **Table Editor → Export** (CSV) หรือใช้ `pg_dump` ด้วย connection string
+  จาก **Project Settings → Database** (เก็บรหัสผ่านฐานข้อมูลไว้เอง)
+- **Rollback ฝั่งเว็บ**: ลบ/เว้นว่าง config (`window.XFEED_SUPABASE_CONFIG` /
+  publishable key) แล้ว push ใหม่ เว็บจะกลับไป local mode ทันที
+  โดยข้อมูลใน Supabase ยังอยู่ครบ
+- **Rollback ฝั่งฐานข้อมูล**: schema นี้เพิ่มตารางใหม่เท่านั้น ไม่แก้ตารางเดิม
+  ของ Supabase ถ้าต้องการถอดออกทั้งหมด ให้ backup ก่อน แล้วจึง
+  `drop table` ตารางในข้อ 6 ตามลำดับย้อน (ตารางลูกก่อนตารางแม่)
+  และลบ bucket ใน Storage — ทำเฉพาะเมื่อแน่ใจว่าไม่ใช้ข้อมูลแล้ว
+  เพราะลบแล้วกู้คืนไม่ได้
