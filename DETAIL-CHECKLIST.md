@@ -348,3 +348,11 @@
 - ❌ ต้องรัน `supabase/schema.sql`, ตั้ง Auth Site/Redirect URLs และทดสอบสมัคร/login สอง session/สองเครื่อง
 - ⚠️ Scheduled posts ยังไม่มี server cron และไม่มี push notification
 - ⚠️ Grok/Premium/เทรนด์/บัญชีตัวอย่างยังเป็น simulation/local data
+
+## ผลทดสอบ backend จริง 2026-12-30
+
+- ✅ Supabase migrations apply ครบ 4 รายการ
+- ✅ สมัคร/login สองบัญชีและ session คงอยู่หลัง reload
+- ✅ บัญชีแรกโพสต์ บัญชีที่สองเห็นโพสต์จาก backend และกดไลก์ sync สำเร็จ
+- ✅ กลับเข้าบัญชีแรกแล้วโพสต์และไลก์ยังอยู่
+- ✅ บัญชีใหม่ใช้ handle ที่กรอกตอนสมัครจริง

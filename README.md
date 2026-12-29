@@ -105,3 +105,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - Scheduled posts sync คิวข้ามเครื่อง แต่ยังเผยแพร่เมื่อมีเว็บเปิดอยู่หรือเปิดเว็บครั้งถัดไป ไม่มี server cron/push notification
 - Grok, Premium, เทรนด์ และบัญชี/โพสต์ตัวอย่างยังเป็น simulation/local data ไม่ใช่บริการจริง
 - Report/block/mute sync เป็นค่าของบัญชี แต่ยังไม่มีระบบผู้ดูแลหรือการบังคับใช้ฝั่งเซิร์ฟเวอร์แบบแพลตฟอร์มจริง
+
+## สถานะ backend ปัจจุบัน
+
+เชื่อม Supabase project `x-feed-real-website` (Singapore, Free plan) แล้ว ทดสอบสมัคร/login สองบัญชี โพสต์ข้ามบัญชี กดไลก์ sync และ handle ตอนสมัครผ่านจริงเมื่อ 2026-12-30
