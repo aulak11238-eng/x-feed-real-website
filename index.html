@@ -1375,7 +1375,7 @@ function viewExplore(){
     +(ui.query?'<button class="clear-search" data-act="search-clear" aria-label="ล้างคำค้น">✕</button>':"")+'</div>';
   var etabs=[["foryou","สำหรับคุณ"],["trending","กำลังมาแรง"],["people","ผู้ใช้"],["media","สื่อ"]];
   h+='<div class="tabs" role="tablist" aria-label="หมวดสำรวจ" style="border-bottom:1px solid var(--border);overflow-x:auto">'+etabs.map(function(t){
-    return '<button class="tab'+(ui.exploreTab===t[0]?" on":"")+'" data-act="explore-tab" data-tab="'+t[0]+'" role="tab" aria-selected="'+(ui.exploreTab===t[0])+'" tabindex="'+(ui.exploreTab===t[0]?"0":"-1")+'" style="min-width:104px">'+t[1]+'</button>';
+    return '<button class="tab'+(ui.exploreTab===t[0]?" on":"")+'" data-act="explore-tab" data-tab="'+t[0]+'" role="tab" aria-selected="'+(ui.exploreTab===t[0])+'" tabindex="'+(ui.exploreTab===t[0]?"0":"-1")+'" style="min-width:76px">'+t[1]+'</button>';
   }).join("")+'</div>';
   if(!q){
     if(state.recentSearches.length){
@@ -2182,7 +2182,7 @@ function toLocalInput(ts){
 function openScheduleModal(){
   var base=draft.scheduleAt||Date.now()+3600000;
   openModal(modalHead("ตั้งเวลาโพสต์")
-    + '<div class="m-body"><p style="color:var(--dim);margin-top:0">เลือกวันและเวลาที่ต้องการเผยแพร่ตามเขตเวลาของเครื่องนี้ ('+esc((Intl.DateTimeFormat().resolvedOptions().timeZone||'เวลาเครื่อง'))+') โพสต์จะออกเองเมื่อถึงเวลาขณะเปิดเว็บ และถ้าปิดเว็บไปก่อน จะเผยแพร่ทันทีเมื่อเปิดเว็บครั้งถัดไป</p>'
+    + '<div class="m-body"><p style="color:var(--dim);margin-top:0">เลือกวันและเวลาที่ต้องการเผยแพร่ตามเขตเวลาของเครื่องนี้ ('+esc((Intl.DateTimeFormat().resolvedOptions().timeZone||'เวลาเครื่อง'))+') '+((window.cloud&&cloud.user)?'เซิร์ฟเวอร์จะเผยแพร่ให้เองเมื่อถึงเวลา แม้ปิดเว็บไปแล้ว':'โพสต์จะออกเองเมื่อถึงเวลาขณะเปิดเว็บ และถ้าปิดเว็บไปก่อน จะเผยแพร่ทันทีเมื่อเปิดเว็บครั้งถัดไป เข้าสู่ระบบเพื่อให้เซิร์ฟเวอร์เผยแพร่แทน')+'</p>'
     +'<div class="field"><label for="schedWhen">วันและเวลา</label>'
     +'<input type="datetime-local" id="schedWhen" value="'+toLocalInput(base)+'" min="'+toLocalInput(Date.now()+60000)+'"></div>'
     +'<div class="chips" style="padding:0">'
@@ -3361,7 +3361,7 @@ function queueCloudSync(reason){
 function queueCloudPull(){
   if(!cloud.client||!cloud.user||cloud.suppress)return;
   if(cloud.pullTimer)clearTimeout(cloud.pullTimer);
-  cloud.pullTimer=setTimeout(function(){pullCloudState(false);},500);
+  cloud.pullTimer=setTimeout(function(){pullCloudState(false);},1500);
 }
 function loadSupabaseClient(){
   if(typeof window.__XFEED_SUPABASE_CLIENT_FACTORY__==="function"){
@@ -3579,7 +3579,13 @@ function subscribeCloudRealtime(){
     if(table==="notifications")filter="user_id=eq."+cloud.user.id;
     var opts={event:"*",schema:"public",table:table};
     if(filter)opts.filter=filter;
-    channel.on("postgres_changes",opts,function(){queueCloudPull();});
+    if(table==="posts"){
+      // View-count UPDATEs fire constantly; only new/removed posts need a pull.
+      channel.on("postgres_changes",{event:"INSERT",schema:"public",table:table},function(){queueCloudPull();});
+      channel.on("postgres_changes",{event:"DELETE",schema:"public",table:table},function(){queueCloudPull();});
+    }else{
+      channel.on("postgres_changes",opts,function(){queueCloudPull();});
+    }
   });
   channel.subscribe();
   cloud.channel=channel;
@@ -3625,7 +3631,7 @@ function pullCloudState(manual,keepLocalMine){
   return Promise.all([
     cloudSelect("profiles","created_at",true,1000),
     cloudSelect("posts","created_at",false,500),
-    cloudSelect("replies","created_at",true,3000),
+    cloudSelect("replies","created_at",false,3000),
     cloudSelect("post_likes",null,true,20000),
     cloudSelect("post_reposts",null,true,20000),
     cloudSelect("post_bookmarks",null,true,5000),
@@ -3635,7 +3641,7 @@ function pullCloudState(manual,keepLocalMine){
     cloud.client.from("user_private_state").select("*").eq("user_id",cloud.user.id).maybeSingle(),
     cloudSelect("scheduled_posts","publish_at",true,500),
     cloudSelect("notifications","created_at",false,500),
-    cloudSelect("messages","created_at",true,3000),
+    cloudSelect("messages","created_at",false,3000),
     cloudSelect("communities","created_at",true,500),
     cloudSelect("community_members",null,true,20000),
     cloudSelect("user_roles",null,true,100).catch(function(){return [];}),
@@ -3649,13 +3655,13 @@ function pullCloudState(manual,keepLocalMine){
       .then(function(r){return r.error?null:r.data;}).catch(function(){return null;})
   ]).then(function(results){
     data.profiles=results[0];data.posts=results[1].filter(function(p){return !p.deleted_at;});
-    data.replies=results[2].filter(function(r){return !r.deleted_at;});
+    data.replies=results[2].filter(function(r){return !r.deleted_at;}).reverse();
     data.likes=results[3];data.reposts=results[4];data.bookmarks=results[5];
     data.pollVotes=results[6];data.replyLikes=results[7];data.follows=results[8];
     if(results[9].error)throw results[9].error;
     data.privateState=results[9].data;
     data.scheduled=results[10].filter(function(x){return !x.published_at;});
-    data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;});
+    data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;}).reverse();
     data.communities=results[13];data.communityMembers=results[14];
     data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];data.handleHistory=results[18]||[];
     data.premiumEntitlement=results[19]||null;data.premiumSubscription=results[20]||null;
@@ -4106,7 +4112,14 @@ function pushCloudState(manual){
         rows.push(row);
       });
     });
-    return scheduledMediaChain.then(function(){return cloudUpsert("scheduled_posts",rows,{onConflict:"id"});}).then(function(){
+    return scheduledMediaChain.then(function(){
+      // Split new/existing rows: a mixed bulk upsert fills missing keys
+      // with null, which would resurrect published_at on existing rows.
+      var newRows=rows.filter(function(r){return "published_at" in r;});
+      var existingRows=rows.filter(function(r){return !("published_at" in r);});
+      return cloudUpsert("scheduled_posts",newRows,{onConflict:"id"})
+        .then(function(){return cloudUpsert("scheduled_posts",existingRows,{onConflict:"id"});});
+    }).then(function(){
       var current={};rows.forEach(function(r){current[r.id]=true;cloud.remoteScheduledIds[r.id]=true;});
       var jobs=Object.keys(cloud.remoteScheduledIds).filter(function(id){return !current[id];})
         .map(function(id){return cloudDelete("scheduled_posts",{id:id,user_id:cloud.user.id});});

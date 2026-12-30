@@ -204,3 +204,43 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - ประวัติเริ่มต้นแบบข้อความตัวอย่างเดิมถูกเคลียร์เป็นค่าว่างเมื่อโหลดข้อมูลเก่าหรือดึงโปรไฟล์จากคลาวด์ โดยไม่เขียนทับประวัติอื่นที่ผู้ใช้ตั้งเอง ฟอร์มแก้ไขโปรไฟล์ใช้ placeholder ภาษาไทยสำหรับประวัติ เว็บไซต์ และอีเมล
 - ข้อความใต้รูปโปรไฟล์/ภาพปกบอกตรงสถานะจริง: เมื่อเข้าสู่ระบบรูป sync ผ่านบัญชีข้ามเครื่อง หากยังไม่เข้าสู่ระบบจะเก็บไว้ในเครื่องและต้องเข้าสู่ระบบเพื่อ sync
 - เมนูแบบ popover บนมือถือถูกจำกัดให้อยู่ในจอ กว้างไม่เกินขอบจอ เลื่อนภายในได้เมื่อจอเตี้ย ปิดเมื่อแตะนอกเมนู กด Esc เลื่อนหน้า หรือเปลี่ยนขนาดจอ
+
+## รอบตรวจด้วยสกิลที่ติดตั้ง (2026-12-30)
+
+นำสกิล `systematic-debugging`, `webapp-testing`, `security-review`,
+`supabase-postgres-best-practices` และ `verification-before-completion`
+มาตรวจเว็บจริงในเครื่อง (Chromium headless, บล็อกเครือข่ายภายนอก) และแก้จุดที่พบ:
+
+- แท็บ Explore บนจอ 320/390px ไม่ล้นขอบอีก (ลด min-width แท็บ)
+- ข้อความตั้งเวลาโพสต์บอกตรงสถานะ: เข้าสู่ระบบแล้วเซิร์ฟเวอร์เผยแพร่ให้แม้ปิดเว็บ
+- Realtime ไม่ดึงข้อมูลทั้งชุดทุกครั้งที่มีคนเปิดอ่านโพสต์อีกต่อไป
+  (subscribe โพสต์เฉพาะ INSERT/DELETE, debounce การ pull เป็น 1.5 วินาที)
+  และ replies/messages ดึงแถวล่าสุดก่อนเพื่อให้ limit เก็บข้อมูลใหม่แทนข้อมูลเก่า
+- Migration `20261230152000_skill_review_hardening.sql`:
+  - เปิด Premium แบบ atomic ใน Postgres ทั้งสลิป/TrueMoney
+    (`grant_manual_entitlement`) และ Stripe PromptPay
+    (`grant_promptpay_entitlement`) พร้อม claim webhook แบบ atomic
+    (`claim_payment_event`) กันบวก 30 วันซ้ำจาก retry/duplicate
+  - สลิปที่ grant พังกลางทางกู้ได้โดยส่งสลิปเดิมซ้ำจากบัญชีเดิม
+  - RLS policy ฟีดประเมิน `auth.uid()`/`is_moderator()` ครั้งเดียวต่อ query
+  - คืนเงื่อนไขผู้รับข้อความต้องเป็นผู้ร่วมสนทนา
+  - Guard trigger กัน client แก้คอลัมน์เจ้าของ/เซิร์ฟเวอร์ของ
+    messages, notifications, scheduled_posts, posts/replies, conversations
+  - รายงานซ้ำพร้อมกันคืนรายงานเดิมแทน error, push outbox มีเพดาน retry
+    ทุกแขนง, โพสต์ตั้งเวลาที่ fail นับ attempts มี backoff และ dead-letter
+    หลัง 10 ครั้ง ไม่บล็อกคิวถาวร
+  - เพิ่ม index ตาม query จริงและ FK, เพิ่มตารางที่ขาดเข้า realtime publication,
+    ตัด grant service_role ที่ไม่มีโค้ดใช้
+- Edge Function `premium-manual` ตรวจ magic bytes ของรูปสลิปจริง,
+  จำกัดลองชำระเงิน 10 ครั้ง/ชั่วโมง/บัญชี และตรวจผู้รับเข้มขึ้น
+- ข้อจำกัดที่ยังเหลือ: client ยังดึงข้อมูลแบบ bulk pull ทั้งชุดเมื่อ sync
+  (ยังไม่ใช่ pagination/aggregate), AI provider ยังไม่มี rate limit ฝั่งเซิร์ฟเวอร์,
+  และการจ่ายเงินจริง production ยังต้องทดสอบด้วยซอง/สลิปจริงของผู้ใช้
+- รอบ security review เพิ่มเติม: trigger บังคับ handle snapshot จากโปรไฟล์จริง
+  กันปลอมตัวเป็นผู้ใช้/admin/Premium คนอื่น, moderator ตัดสินเคสตัวเองหรือ
+  ปลดระงับตัวเองไม่ได้และระงับ admin ไม่ได้, สมัครชุมชนเป็น owner เองไม่ได้,
+  รายงานสร้างผ่าน RPC เท่านั้นปลอมสถานะ resolved ไม่ได้, โปรไฟล์ที่ client
+  สร้างเริ่มแบบไม่มี Premium/ไม่ถูกระงับ, โพสต์ใหม่ view เริ่มที่ 0 และ
+  future-date ไม่ได้, Storage ไม่เปิด list ไฟล์ของทุกคนอีก (อ่านผ่าน public
+  URL ได้ตามเดิม), push endpoint ต้องเป็นโดเมน push service จริง และ
+  service worker เปิดเฉพาะ URL ในเว็บตัวเองเมื่อแตะ notification

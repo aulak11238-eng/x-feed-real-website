@@ -29,10 +29,17 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(
-    (event.notification.data && event.notification.data.url) || './#/notifications',
-    self.registration.scope,
-  ).href;
+  let target = new URL('./#/notifications', self.registration.scope).href;
+  try {
+    const candidate = new URL(
+      (event.notification.data && event.notification.data.url) || './#/notifications',
+      self.registration.scope,
+    );
+    // Only ever navigate within this site, whatever the push payload says.
+    if (candidate.href.startsWith(self.registration.scope)) {
+      target = candidate.href;
+    }
+  } catch (_) { /* keep default target */ }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

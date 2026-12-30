@@ -536,3 +536,49 @@
 - [x] แก้ข้อความรูปโปรไฟล์/ภาพปกให้ตรงจริงว่า sync ผ่านบัญชีเมื่อเข้าสู่ระบบ และเก็บในเครื่องเมื่อยังไม่เข้าสู่ระบบ
 - [x] ตรวจข้อความผู้ใช้เห็นที่พูดถึง standalone, simulation, ตัวอย่าง, ดาวน์โหลดไฟล์, reset และ about แล้วลบ/แก้จุดที่ไม่จำเป็นหรือทำให้เข้าใจผิด โดยคงคำว่าโหมดในเครื่องเฉพาะบริบทที่ยังไม่เข้าสู่ระบบหรือยังไม่ได้ตั้งค่า backend จริง
 - [x] ปรับ popover มือถือให้อยู่ใน viewport เสมอ กว้างตามจอ เลื่อนภายในเมื่อจอเตี้ย และปิดเมื่อแตะนอกเมนู กด Esc เลื่อนหน้า หรือ resize
+
+## 18. รอบใช้สกิลที่ติดตั้งตรวจเว็บ (2026-12-30)
+
+สกิลที่ใช้: systematic-debugging, webapp-testing, security-review,
+supabase-postgres-best-practices (references ของสกิลไม่ได้ติดตั้งมาด้วย),
+verification-before-completion — ติดตั้งแบบ prompt-only ไม่รันสคริปต์ต้นทาง
+
+- [x] Chromium headless ตรวจ Home/Explore/Notifications/Messages/Bookmarks/
+  Profile/Premium/Settings/Moderation ที่ desktop/430/390/320px
+  (36 route-viewport) ไม่พบ horizontal overflow, หน้าว่าง, ข้อความเก่า
+  หรือ console/page error หลังแก้ (error เดียวคือ CDN ที่ชุดทดสอบบล็อกเอง)
+- [x] แก้แท็บ Explore ล้นขอบจอ 320/390px (min-width 104px → 76px)
+- [x] XSS probe: โพสต์ `<img onerror>` ไม่ execute ไม่สร้าง element จริง
+  แสดงเป็นข้อความ escape ถูกต้อง
+- [x] ปุ่มทุกหน้า desktop/mobile มีชื่อ accessible, route ผิด/โปรไฟล์ไม่มีจริง
+  แสดงหน้าไม่พบ, auth modal, poll/schedule/emoji/GIF/location เปิดได้,
+  ธีมสลับได้, โพสต์ยาวไม่ล้นจอ
+- [x] ข้อความตั้งเวลาโพสต์แยกตามสถานะ login (server cron vs ในเครื่อง)
+- [x] Realtime: โพสต์ subscribe เฉพาะ INSERT/DELETE กัน view-count update
+  กระตุ้น full pull, debounce pull 1.5 วินาที, replies/messages ดึงล่าสุดก่อน
+- [x] Scheduled upsert แยก batch แถวใหม่/แถวเดิม กัน published_at ถูกเติม null
+- [x] Migration `20261230152000_skill_review_hardening.sql` และต่อเข้า
+  `supabase/schema.sql` แล้ว: atomic Premium grant ทั้ง manual/Stripe
+  PromptPay, atomic webhook claim, RLS InitPlan, คืนเงื่อนไขผู้รับข้อความ,
+  guard trigger คอลัมน์สำคัญ 5 ตาราง, report race, push retry cap,
+  scheduled attempts/backoff/dead-letter, index ชุดใหม่, realtime
+  publication ครบ, ตัด service_role grant ที่ไม่ใช้
+- [x] premium-manual: magic bytes สลิป, rate limit 10 ครั้ง/ชั่วโมง,
+  receiver match เข้มขึ้น, กู้สลิปที่ grant พังกลางทางได้
+- [x] stripe-webhook: claim/grant atomic, เช็กยอดขั้นต่ำ, ไม่ตัดสิทธิ์
+  ช่องทางอื่นที่ยาวกว่า, timeout ให้ Stripe/AI fetch
+- [ ] Deploy migration + Edge Functions ที่แก้ขึ้น production และตรวจ
+  Database > Migrations / cron / Premium status หลัง deploy
+- [ ] ทดสอบจ่ายจริง production (ซอง TrueMoney/สลิป 99 บาท) และลองส่งซ้ำ
+  เพื่อยืนยันกัน replay บนระบบจริง
+- [ ] เปลี่ยน client จาก bulk pull เป็น pagination/aggregate counts
+  และ realtime merge เฉพาะแถว (งานโครงสร้าง ยังไม่ทำในรอบนี้)
+- [ ] Rate limit ฝั่งเซิร์ฟเวอร์สำหรับ ai-assistant เมื่อเชื่อม provider จริง
+- [x] Security follow-ups: บังคับ author/following/actor handle จากโปรไฟล์จริง
+  กัน impersonation, moderator ห้ามตัดสินเคสตัวเอง/ปิดเคสซ้ำ/ระงับ admin,
+  guard โปรไฟล์ insert, community role, รายงานผ่าน RPC เท่านั้น,
+  โพสต์ใหม่ view=0 ไม่ future-date, Storage select เฉพาะโฟลเดอร์ตัวเอง,
+  push endpoint allowlist, service worker navigate เฉพาะในเว็บตัวเอง
+- [ ] ยังไม่แก้รอบนี้: rate limit interaction/AI ทั้งระบบ, quota Storage ต่อผู้ใช้,
+  pin เวอร์ชัน + SRI ให้ supabase-js CDN, CORS allowlist, body-size cap
+  ก่อน parse ใน Edge Functions, HMAC hash สำหรับสลิป/ซอง
