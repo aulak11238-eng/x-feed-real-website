@@ -123,8 +123,16 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   ผู้ใช้ทั่วไปอ่านได้เฉพาะรายงานของตัวเอง
 - **Web Push infrastructure**: `sw.js`, `manifest.webmanifest`, icons,
   ตาราง `push_subscriptions`/`push_outbox`, UI เปิด/ปิด/ทดสอบ และ Edge Function
-  `send-push` ที่อ่าน VAPID secrets จาก environment เท่านั้น
-  ตอนนี้ `vapidPublicKey` ยังว่าง UI จึงแสดงสถานะรอตั้งค่าและไม่เปิด subscription
+  `send-push`
+- **Web Push bootstrap อัตโนมัติ**: admin กดปุ่มเดียวใน Settings แล้ว Edge
+  Function `push-bootstrap` สร้าง VAPID key pair + webhook secret ฝั่งเซิร์ฟเวอร์
+  เก็บในตาราง private `app_private_config` ที่ anon/authenticated เข้าถึงไม่ได้
+  และล็อกหลังตั้งครั้งแรก เว็บดึงเฉพาะ public key จาก backend เอง
+  ไม่ต้องพิมพ์หรือฝัง private key ในแชต/repo/frontend เลย
+  (Edge Function secrets `VAPID_*`/`PUSH_WEBHOOK_SECRET` ยังใช้เป็น fallback ได้)
+  notification trigger + cron ทุก 1 นาทีอ่าน URL/secret จาก private config
+  ตอน runtime แล้วเรียก `send-push` ผ่าน `pg_net` โดย outbox claim แบบ
+  atomic กันส่งซ้ำและมี retry/backoff
 - **AI/Premium integration points**: Edge Function `ai-assistant`
   (OpenAI-compatible) และ `premium-checkout` ตรวจสถานะ provider ได้
   แต่ยังไม่มี AI/payment secret จึงยังเป็นผู้ช่วยในเครื่อง/Premium จำลอง

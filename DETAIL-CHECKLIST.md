@@ -386,3 +386,50 @@
   ตั้ง private key/webhook secret ใน Edge Function secrets และ Vault
 - ⚠️ AI/Premium ยังไม่ใช่บริการจริงจนกว่าจะเชื่อม provider และทดสอบ checkout/webhook
 - ⚠️ เทรนด์และบัญชี/โพสต์ตัวอย่างยังเป็นข้อมูลสมมติ ไม่ใช่ข้อมูล X จริง
+
+## 13. รอบ Web Push bootstrap อัตโนมัติ + ตรวจ Storage/report
+
+### โค้ดที่เพิ่ม/แก้
+
+- ✅ Migration `20261230071401_push_bootstrap.sql`: ตาราง private
+  `app_private_config` (RLS เปิด ไม่มี policy ให้ anon/authenticated,
+  revoke สิทธิ์ตารางทั้งหมด) เก็บ VAPID private key + webhook secret
+  ที่เซิร์ฟเวอร์สร้างเองเท่านั้น
+- ✅ RPC `get_public_app_config()` ให้ anon/authenticated อ่านเฉพาะ
+  VAPID public key + เวลาตั้งค่า ส่วน `get_push_private_config()` และ
+  `store_push_bootstrap()` เรียกได้เฉพาะ service role และ store ตรวจ
+  role `admin` ของผู้ตั้งค่าอีกชั้น พร้อม insert แบบ first-writer-wins
+  จึงล็อกหลังครั้งแรกและ rotate จาก client ไม่ได้
+- ✅ Edge Function `push-bootstrap` (`verify_jwt = true`): ต้อง login และ
+  เป็น admin เท่านั้น สร้าง VAPID keys + webhook secret ฝั่งเซิร์ฟเวอร์
+  ไม่คืน/ไม่ log private material และไม่สร้างคีย์ทับ env config เดิม
+- ✅ `send-push` อ่าน config จาก private bootstrap ก่อน แล้ว fallback ไป
+  Edge Function secrets; status คืนเฉพาะ configured/source/public key
+  โหมด drain ใช้ webhook secret หรือ admin JWT เท่านั้น
+- ✅ Outbox claim แบบ atomic (`FOR UPDATE SKIP LOCKED`) พร้อม
+  claimed/next-attempt, retry สูงสุด 5 ครั้งแบบ backoff และกู้แถว
+  processing ที่ค้างเกิน 10 นาที trigger + cron ทุก 1 นาทีเรียก
+  `send-push` ผ่าน `pg_net` โดยอ่าน URL/secret จาก private config
+  ตอน runtime ไม่ฝัง secret ใน migration/repo (Vault เดิมเป็น fallback)
+- ✅ Frontend ดึง VAPID public key จาก backend ตอนโหลดเว็บ/login/settings
+  แสดงสถานะแยกสำหรับผู้เยี่ยมชม/ผู้ใช้ทั่วไป/admin มีปุ่ม bootstrap
+  เฉพาะ admin เมื่อยังไม่ตั้งค่า และตรวจ subscription ที่ใช้คีย์เก่า
+  เพื่อให้กดอัปเดตสมัครใหม่ได้
+- ✅ `claim_push_subscription()` RPC ผูก endpoint เดิมบนเครื่องที่แชร์กัน
+  ให้บัญชีปัจจุบันได้โดยไม่ชน RLS ของบัญชีเดิม
+- ✅ Storage upload ทุกเส้นทาง (avatar `avatars/<uid>/avatar.*`,
+  cover `covers/<uid>/cover.*`, โพสต์/ตั้งเวลา `media/<uid>/posts/<id>-<i>.*`,
+  ข้อความ `media/<uid>/messages/<id>.*`) ตรง policy `<auth.uid()>/...`
+  และ sanitize path segment/extension กัน `..` และอักขระแปลก
+- ✅ Report แยก backend/local ชัดเจน: โพสต์จริงส่งเข้า
+  `content_reports` อย่างเดียว ไม่ปนเข้า `state.reports`/`user_private_state`
+  โพสต์ตัวอย่าง/local เก็บในเครื่องอย่างเดียว รายงานของตัวเองจาก backend
+  ใช้ซ่อนโพสต์ข้ามเครื่อง และรายงานที่ส่งไม่สำเร็จจะค้างใน pending list
+  ของบัญชีนั้นเพื่อลองส่งใหม่หลัง pull/sync ครั้งถัดไป
+- ⚠️ ยังไม่ถือว่า Web Push live จนกว่าจะ deploy migration/functions,
+  admin bootstrap บน production, เปิด subscription บนอุปกรณ์จริง และ
+  ทดสอบส่งจากเซิร์ฟเวอร์ + notification จริงผ่าน
+- ⚠️ Bucket `media` ยังเป็น public read ตามเดิม สื่อในข้อความจึงเข้าถึงได้
+  ด้วย public URL หากรู้ลิงก์ ไม่ใช่การเข้ารหัสแบบ end-to-end
+- ⚠️ AI/Premium ยังต้องเชื่อม provider ภายนอกจริงและทดสอบ
+  checkout/webhook ก่อนอ้างว่าใช้งานจริง

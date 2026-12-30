@@ -17,7 +17,8 @@
 window.XFEED_SUPABASE_CONFIG = {
   url: "https://fxprmhcsaxjztgaguidf.supabase.co",
   publishableKey: "sb_publishable_TM4cJMsGVfsZzyfUY1LAFA_93A8bv4z",
-  // เติมเฉพาะ VAPID public key หลังสร้างคู่กุญแจ ห้ามใส่ private key ที่นี่
+  // ปกติเว้นว่าง: เว็บดึง VAPID public key จาก backend อัตโนมัติหลัง admin
+  // กดตั้งค่า Web Push ใน Settings ค่านี้เป็น legacy fallback (public key เท่านั้น)
   vapidPublicKey: ""
 };
 </script>
@@ -2811,10 +2812,12 @@ document.addEventListener("click", function(ev){
       break; }
     case "report-submit": {
       var rp2=findPost(id), reportReason=el.getAttribute("data-reason");
-      state.reports.push({postId:id,reason:reportReason,ts:Date.now()});
+      var backendReport=!!(cloud.user&&cloud.remotePostIds[id]);
+      if(!backendReport&&!state.reports.some(function(r){return r.postId===id;}))
+        state.reports.push({postId:id,reason:reportReason,ts:Date.now()});
       if(rp2)rp2.hidden=true;
       if(!save()){renderAll();break;}closeModal();if(ui.view==="post"&&ui.postId===id)go("home");else renderAll();
-      if(cloud.user&&cloud.remotePostIds[id]){
+      if(backendReport){
         submitBackendReport(id,reportReason);
       }else toast("ขอบคุณ รายงานถูกบันทึกในเครื่องและซ่อนโพสต์แล้ว");
       break; }
@@ -2906,6 +2909,8 @@ document.addEventListener("click", function(ev){
     case "data-export": exportData(); break;
     case "data-import": pickFile("import","application/json,.json"); break;
     case "push-enable": enablePush(); break;
+    case "push-bootstrap": bootstrapPush(); break;
+    case "push-config-refresh": loadPushPublicConfig(true).then(function(){refreshPushState();}); break;
     case "push-disable": disablePush(); break;
     case "push-test": testPush(); break;
     case "push-local-test": localPushTest(); break;
@@ -3164,9 +3169,10 @@ var cloud = {
   profilesById:{}, profilesByHandle:{}, remotePostIds:{}, remoteReplyIds:{},
   remoteScheduledIds:{}, remoteFollowing:{}, remoteMessageIds:{},
   pendingMigration:null, desiredProfile:null, authEvent:null,
-  isModerator:false, roles:[], reports:[], moderationActions:[],
+  isModerator:false, isAdmin:false, roles:[], reports:[], myReports:[], moderationActions:[],
   providerStatus:{ai:"unknown",premium:"unknown",push:"unknown"},
-  push:{supported:false,permission:"default",subscribed:false,endpoint:null,swReady:false,message:""}
+  pushConfig:{loaded:false,loading:false,configured:false,publicKey:"",source:null,configuredAt:null,error:"",bootstrapping:false},
+  push:{supported:false,permission:"default",subscribed:false,endpoint:null,swReady:false,message:"",keyMismatch:false}
 };
 function cloudConfig(){
   var c = window.XFEED_SUPABASE_CONFIG || {};
@@ -3276,6 +3282,7 @@ function initCloud(){
   cloud.status="connecting";cloud.message="กำลังเชื่อม Supabase…";
   loadSupabaseClient().then(function(client){
     cloud.client=client;cloud.initialized=true;
+    loadPushPublicConfig(false);
     client.auth.onAuthStateChange(function(event,session){
       cloud.authEvent=event;
       var user=session&&session.user?session.user:null;
@@ -3394,7 +3401,7 @@ function signOutCloud(){
 function handleCloudSession(user,event){
   if(!user){
     cloud.user=null;cloud.profile=null;cloud.pendingMigration=null;
-    cloud.isModerator=false;cloud.roles=[];cloud.reports=[];cloud.moderationActions=[];
+    cloud.isModerator=false;cloud.isAdmin=false;cloud.roles=[];cloud.reports=[];cloud.myReports=[];cloud.moderationActions=[];
     unsubscribeCloudRealtime();
     setCloudStatus("signed-out","ยังไม่ได้เข้าสู่ระบบ");
     return Promise.resolve();
@@ -3404,6 +3411,7 @@ function handleCloudSession(user,event){
   if(event==="PASSWORD_RECOVERY")setTimeout(openPasswordUpdateModal,300);
   if(sameUser&&cloud.profile&&event!=="INITIAL_SESSION"){
     setCloudStatus("synced","เข้าสู่ระบบแล้ว");
+    loadPushPublicConfig(true);
     return Promise.resolve();
   }
   setCloudStatus("working","เข้าสู่ระบบแล้ว กำลังเตรียมโปรไฟล์และ sync…");
@@ -3536,6 +3544,8 @@ function pullCloudState(manual,keepLocalMine){
     data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];
     mergeCloudData(data,keepLocalMine);
     cloud.suppress=false;cloud.pulling=false;
+    loadPushPublicConfig(true);
+    retryPendingBackendReports();
     setCloudStatus("synced","sync แล้ว");
     renderAll();
     if(manual)toast("ดึงข้อมูลล่าสุดแล้ว");
@@ -3574,7 +3584,9 @@ function mergeCloudData(data,keepLocalMine){
     if(!isNaN(created.getTime()))state.me.joined=created.toLocaleDateString("th-TH",{month:"long",year:"numeric"});
   }
   cloud.roles=(data.roles||[]).filter(function(r){return r.user_id===cloud.user.id;});
+  cloud.isAdmin=cloud.roles.some(function(r){return r.role==="admin";});
   cloud.isModerator=cloud.roles.some(function(r){return r.role==="admin"||r.role==="moderator";});
+  cloud.myReports=(data.reports||[]).filter(function(r){return r.reporter_id===cloud.user.id;});
   cloud.reports=cloud.isModerator?(data.reports||[]):[];
   cloud.moderationActions=cloud.isModerator?(data.moderationActions||[]):[];
   cloud.remoteFollowing={};
@@ -3597,6 +3609,10 @@ function mergeCloudData(data,keepLocalMine){
       id:r.id,handle:r.author_handle,text:r.body||"",ts:cloudDateMs(r.created_at),
       likes:replyLikeCounts[r.id]||0,liked:!!myReplyLikes[r.id]
     });
+  });
+  var myOpenReportPostIds={};
+  cloud.myReports.forEach(function(r){
+    if(r.status==="open"||r.status==="reviewing")myOpenReportPostIds[r.post_id]=true;
   });
   cloud.remotePostIds={};
   var remotePosts=data.posts.map(function(p){
@@ -3623,7 +3639,7 @@ function mergeCloudData(data,keepLocalMine){
       editedAt:p.edited_at?cloudDateMs(p.edited_at):null,
       likes:likeCounts[p.id]||0,reposts:repostCounts[p.id]||0,views:Number(p.view_count||0),
       replies:replies,liked:!!myLikes[p.id],reposted:!!myReposts[p.id],bookmarked:!!myBookmarks[p.id],
-      mine:p.author_id===cloud.user.id,hidden:!!p.moderation_hidden_at||(local?!!local.hidden:false),
+      mine:p.author_id===cloud.user.id,hidden:!!p.moderation_hidden_at||!!myOpenReportPostIds[p.id]||(local?!!local.hidden:false),
       moderationHidden:!!p.moderation_hidden_at
     };
   });
@@ -3644,7 +3660,9 @@ function mergeCloudData(data,keepLocalMine){
     if(Array.isArray(ps.communities))state.communities=ps.communities;
     if(Array.isArray(ps.muted))state.muted=ps.muted;
     if(Array.isArray(ps.blocked))state.blocked=ps.blocked;
-    if(Array.isArray(ps.reports))state.reports=ps.reports;
+    if(Array.isArray(ps.reports))state.reports=ps.reports.filter(function(r){
+      return r&&!cloud.remotePostIds[r.postId];
+    });
     state.pinnedPostId=ps.pinned_post_id||null;
     state.savedDraft=ps.saved_draft||null;
     draft=state.savedDraft?Object.assign(emptyDraft(),state.savedDraft):emptyDraft();
@@ -3732,13 +3750,31 @@ function skipLocalMigration(){
     .catch(function(err){toast(cloudErrorText(err),true);});
 }
 function dataUrlToBlob(dataUrl){
-  return fetch(dataUrl).then(function(r){return r.blob();});
+  // Decode manually: fetch(data:...) is blocked by this page's CSP
+  // (connect-src allows only Supabase), which would break Storage uploads.
+  return Promise.resolve().then(function(){
+    var comma=String(dataUrl).indexOf(",");
+    if(comma<0)throw new Error("รูปแบบสื่อไม่ถูกต้อง");
+    var header=String(dataUrl).slice(0,comma);
+    var mime=(header.match(/^data:([^;,]+)/)||[])[1]||"application/octet-stream";
+    var payload=String(dataUrl).slice(comma+1);
+    var binary=/;base64/i.test(header)?atob(payload):decodeURIComponent(payload);
+    var bytes=new Uint8Array(binary.length);
+    for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return new Blob([bytes],{type:mime});
+  });
 }
 function uploadCloudMedia(src,bucket,pathBase){
   if(!src||!/^data:/.test(src))return Promise.resolve(src||null);
+  if(!cloud.user)return Promise.reject(new Error("ต้องเข้าสู่ระบบก่อนอัปโหลดสื่อ"));
   return dataUrlToBlob(src).then(function(blob){
-    var ext=(blob.type.split("/")[1]||"bin").replace("jpeg","jpg");
-    var path=cloud.user.id+"/"+pathBase+"."+ext;
+    var ext=String(blob.type.split("/")[1]||"bin").replace("jpeg","jpg")
+      .replace(/[^A-Za-z0-9]/g,"").slice(0,10)||"bin";
+    var safeBase=String(pathBase||"file").split("/").map(function(seg){
+      return seg.replace(/[^A-Za-z0-9._-]/g,"-").replace(/^\.+$/,"file").slice(0,120);
+    }).filter(Boolean).join("/")||"file";
+    if(safeBase.indexOf(cloud.user.id+"/")===0)safeBase=safeBase.slice(cloud.user.id.length+1);
+    var path=cloud.user.id+"/"+safeBase+"."+ext;
     return cloud.client.storage.from(bucket).upload(path,blob,{upsert:true,contentType:blob.type})
       .then(function(result){
         if(result.error)throw result.error;
@@ -3910,7 +3946,8 @@ function pushCloudState(manual){
   chain=chain.then(function(){
     return cloudUpsert("user_private_state",[{
       user_id:cloud.user.id,settings:state.settings,lists:state.lists,communities:state.communities,
-      muted:state.muted,blocked:state.blocked,reports:state.reports,
+      muted:state.muted,blocked:state.blocked,
+      reports:state.reports.filter(function(r){return !cloud.remotePostIds[r.postId];}),
       pinned_post_id:state.pinnedPostId,saved_draft:state.savedDraft,
       recent_searches:state.recentSearches,chat_drafts:state.chatDrafts,grok_msgs:state.grokMsgs,
       migrated_local_at:meta.migrationDecision==="uploaded"?new Date().toISOString():null
@@ -4022,17 +4059,45 @@ function pushCloudMessages(meta){
   });
 }
 /* ---------------- moderation, Web Push, provider integration points ---------------- */
-function submitBackendReport(postId,reason){
+function pendingBackendReports(){
+  var meta=cloudMeta();
+  return Array.isArray(meta.pendingBackendReports)?meta.pendingBackendReports:[];
+}
+function savePendingBackendReports(list){
+  var meta=cloudMeta();meta.pendingBackendReports=list;saveCloudMeta(meta);
+}
+function submitBackendReport(postId,reason,quiet){
   if(!cloud.client||!cloud.user)return Promise.resolve(false);
   return cloud.client.rpc("submit_content_report",{p_post_id:postId,p_reason:reason,p_details:""})
     .then(function(result){
       if(result.error)throw result.error;
-      toast("ส่งรายงานเข้าคิวผู้ดูแลของเว็บนี้แล้ว และซ่อนโพสต์จากฟีดของคุณ");
+      savePendingBackendReports(pendingBackendReports().filter(function(r){return r.postId!==postId;}));
+      if(!cloud.myReports.some(function(r){return r.post_id===postId&&(r.status==="open"||r.status==="reviewing");}))
+        cloud.myReports.push({id:result.data,post_id:postId,reporter_id:cloud.user.id,reason:reason,status:"open",created_at:new Date().toISOString()});
+      if(!quiet)toast("ส่งรายงานเข้าคิวผู้ดูแลของเว็บนี้แล้ว และซ่อนโพสต์จากฟีดของคุณ");
       return true;
     }).catch(function(err){
-      toast("ซ่อนโพสต์แล้ว แต่ส่งรายงานเข้า backend ไม่สำเร็จ: "+cloudErrorText(err),true);
+      var pending=pendingBackendReports().filter(function(r){return r.postId!==postId;});
+      pending.push({postId:postId,reason:reason,ts:Date.now()});
+      savePendingBackendReports(pending);
+      if(!quiet)toast("ซ่อนโพสต์แล้ว แต่ส่งรายงานเข้า backend ไม่สำเร็จ จะลองส่งใหม่เมื่อ sync ครั้งถัดไป: "+cloudErrorText(err),true);
       return false;
     });
+}
+function retryPendingBackendReports(){
+  if(!cloud.client||!cloud.user)return Promise.resolve(false);
+  var pending=pendingBackendReports();
+  if(!pending.length)return Promise.resolve(false);
+  var chain=Promise.resolve(),sent=0;
+  pending.forEach(function(r){
+    chain=chain.then(function(){
+      return submitBackendReport(r.postId,r.reason,true).then(function(ok){if(ok)sent++;});
+    });
+  });
+  return chain.then(function(){
+    if(sent)toast("ส่งรายงานที่ค้างอยู่เข้าคิวผู้ดูแลแล้ว "+sent+" รายการ");
+    return sent>0;
+  });
 }
 function viewModeration(){
   var h=topbar("คิวดูแลเนื้อหา",cloud.isModerator?"เฉพาะผู้ดูแล":"ต้องมีสิทธิ์ผู้ดูแล",true);
@@ -4103,6 +4168,75 @@ function urlBase64ToUint8Array(base64String){
   for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
   return out;
 }
+function arrayBufferToBase64Url(buffer){
+  if(!buffer)return "";
+  var bytes=new Uint8Array(buffer),binary="";
+  for(var i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function effectiveVapidPublicKey(){
+  return cloud.pushConfig.publicKey||cloudConfig().vapidPublicKey||"";
+}
+function loadPushPublicConfig(force){
+  if(!cloud.client||cloud.pushConfig.loading)return Promise.resolve(cloud.pushConfig);
+  if(cloud.pushConfig.loaded&&!force)return Promise.resolve(cloud.pushConfig);
+  cloud.pushConfig.loading=true;
+  var apply=function(configured,publicKey,source,configuredAt,error){
+    cloud.pushConfig.loaded=true;cloud.pushConfig.loading=false;
+    cloud.pushConfig.configured=!!configured;
+    cloud.pushConfig.publicKey=publicKey||"";
+    cloud.pushConfig.source=source||null;
+    cloud.pushConfig.configuredAt=configuredAt||null;
+    cloud.pushConfig.error=error||"";
+    cloud.providerStatus.push=configured?"configured":"not-configured";
+    if(ui.view==="settings")renderCenter();
+    return cloud.pushConfig;
+  };
+  return cloud.client.rpc("get_public_app_config").then(function(result){
+    if(result.error)throw result.error;
+    var data=result.data||{};
+    if(data.push_configured&&data.vapid_public_key)
+      return apply(true,data.vapid_public_key,"bootstrap",data.configured_at,"");
+    // Legacy env-configured deployments: ask send-push for its public key.
+    return invokeFunction("send-push",{mode:"status"}).then(function(status){
+      if(status.configured&&status.vapidPublicKey)
+        return apply(true,status.vapidPublicKey,status.source||"env",null,"");
+      var legacy=cloudConfig().vapidPublicKey;
+      return apply(!!legacy,legacy,legacy?"config":null,null,"");
+    }).catch(function(){
+      var legacy=cloudConfig().vapidPublicKey;
+      return apply(!!legacy,legacy,legacy?"config":null,null,
+        legacy?"":"ยังตรวจสถานะ Web Push จาก backend ไม่ได้ อาจยังไม่ได้ deploy migration/Edge Function รอบนี้");
+    });
+  }).catch(function(err){
+    var legacy=cloudConfig().vapidPublicKey;
+    return apply(!!legacy,legacy,legacy?"config":null,null,
+      legacy?"":"ยังดึง VAPID public key จาก backend ไม่ได้ อาจยังไม่ได้ deploy migration รอบนี้ ("+cloudErrorText(err)+")");
+  });
+}
+function bootstrapPush(){
+  if(!cloud.user){toast("เข้าสู่ระบบด้วยบัญชี admin ก่อนตั้งค่า Web Push",true);return;}
+  if(!cloud.isAdmin){toast("เฉพาะบัญชีที่มี role admin เท่านั้นที่ตั้งค่า Web Push ครั้งแรกได้",true);return;}
+  if(cloud.pushConfig.configured){toast("Web Push ตั้งค่าไว้แล้ว ระบบล็อกไม่ให้สร้างคีย์ทับ");return;}
+  confirmModal("ตั้งค่า Web Push อัตโนมัติ?",
+    "เซิร์ฟเวอร์จะสร้าง VAPID key pair และ webhook secret ให้เองและเก็บไว้ในตาราง private ที่ผู้ใช้ทั่วไปเข้าถึงไม่ได้ คุณจะไม่เห็นและไม่ต้องพิมพ์ private key เลย การตั้งค่าจะล็อกหลังครั้งแรกและสร้างทับจากหน้าเว็บไม่ได้",
+    "สร้างและล็อกการตั้งค่า",function(){
+      cloud.pushConfig.bootstrapping=true;renderCenter();
+      var subject=(location.protocol==="https:"||location.protocol==="http:")
+        ?location.origin+location.pathname:"";
+      invokeFunction("push-bootstrap",{mode:"bootstrap",subject:subject}).then(function(data){
+        cloud.pushConfig.bootstrapping=false;
+        return loadPushPublicConfig(true).then(function(){
+          refreshPushState();
+          toast(data.created?"ตั้งค่า Web Push บนเซิร์ฟเวอร์แล้ว ตอนนี้กดเปิด Web Push บนอุปกรณ์นี้ได้เลย":"Web Push ถูกตั้งค่าไว้ก่อนแล้ว ใช้ public key เดิมจาก backend");
+          renderAll();
+        });
+      }).catch(function(err){
+        cloud.pushConfig.bootstrapping=false;
+        toast("ตั้งค่า Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);renderAll();
+      });
+    });
+}
 function refreshPushState(){
   cloud.push.supported=("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window);
   cloud.push.permission=("Notification" in window)?Notification.permission:"unsupported";
@@ -4114,54 +4248,83 @@ function refreshPushState(){
   }).then(function(sub){
     cloud.push.subscribed=!!sub;
     cloud.push.endpoint=sub?sub.endpoint:null;
+    var currentKey=sub&&sub.options?arrayBufferToBase64Url(sub.options.applicationServerKey):"";
+    var wantedKey=effectiveVapidPublicKey();
+    cloud.push.keyMismatch=!!(sub&&wantedKey&&currentKey&&currentKey!==wantedKey);
     if(ui.view==="settings")renderCenter();
     return cloud.push;
   }).catch(function(){return cloud.push;});
 }
 function pushSettingsHTML(){
-  var cfg=cloudConfig(),vapid=!!cfg.vapidPublicKey;
-  var status;
+  var pc=cloud.pushConfig,vapid=!!effectiveVapidPublicKey();
+  var status,setupNote="";
   if(!cloud.push.supported&&cloud.push.permission==="unsupported")status="เบราว์เซอร์นี้ไม่รองรับ Web Push (บน iPhone/iPad ต้องติดตั้งเว็บเป็น PWA ก่อน)";
-  else if(!vapid)status="รอตั้งค่า VAPID public key ใน config และ VAPID secrets ใน Supabase Edge Functions — ยังส่ง push จากเซิร์ฟเวอร์ไม่ได้";
-  else if(!cloud.user)status="เข้าสู่ระบบก่อนเปิด Web Push เพื่อผูก subscription กับบัญชีของคุณ";
+  else if(pc.loading||!pc.loaded)status="กำลังตรวจสถานะ Web Push จาก backend…";
+  else if(!pc.configured&&!vapid){
+    status="เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า Web Push จึงยังส่ง push จากเซิร์ฟเวอร์ไม่ได้";
+    if(!cloud.user)setupNote="ผู้ดูแล (admin) ต้องเข้าสู่ระบบแล้วกดตั้งค่าอัตโนมัติครั้งเดียว ไม่ต้องพิมพ์ private key";
+    else if(cloud.isAdmin)setupNote="คุณเป็น admin กดปุ่มตั้งค่าอัตโนมัติได้เลย เซิร์ฟเวอร์จะสร้างและล็อกคีย์ให้เอง";
+    else setupNote="รอผู้ดูแล (admin) เข้าสู่ระบบและกดตั้งค่าอัตโนมัติครั้งเดียว บัญชีนี้ตั้งค่าแทนไม่ได้";
+  }
+  else if(!cloud.user)status="เซิร์ฟเวอร์พร้อมส่ง Web Push แล้ว เข้าสู่ระบบก่อนเปิดบนอุปกรณ์นี้เพื่อผูก subscription กับบัญชีของคุณ";
   else if(cloud.push.permission==="denied")status="เบราว์เซอร์บล็อกการแจ้งเตือนไว้ ต้องเปิดสิทธิ์ในการตั้งค่าเบราว์เซอร์ก่อน";
-  else if(cloud.push.subscribed)status="เปิด Web Push บนอุปกรณ์นี้แล้ว"+(cloud.providerStatus.push==="configured"?" และเซิร์ฟเวอร์พร้อมส่ง":" (รอตรวจ/ตั้งค่าเซิร์ฟเวอร์ส่ง push)");
-  else status="ยังไม่เปิด Web Push บนอุปกรณ์นี้";
+  else if(cloud.push.keyMismatch)status="อุปกรณ์นี้สมัคร push ด้วยคีย์ชุดเก่า กดอัปเดตเพื่อสมัครใหม่ด้วยคีย์ปัจจุบันของเซิร์ฟเวอร์";
+  else if(cloud.push.subscribed)status="เปิด Web Push บนอุปกรณ์นี้แล้ว และเซิร์ฟเวอร์พร้อมส่ง";
+  else status="เซิร์ฟเวอร์พร้อมส่ง Web Push แล้ว ยังไม่เปิดบนอุปกรณ์นี้";
+  if(pc.configured&&cloud.isAdmin)
+    setupNote="สถานะผู้ดูแล: ตั้งค่าแล้วจาก "+(pc.source==="bootstrap"?"การตั้งค่าอัตโนมัติ (ล็อกแล้ว สร้างทับจากหน้าเว็บไม่ได้)":pc.source||"backend")
+      +(pc.configuredAt?" เมื่อ "+fmtDateTime(cloudDateMs(pc.configuredAt)):"");
+  if(pc.error)setupNote=(setupNote?setupNote+" · ":"")+pc.error;
+  var buttons="";
+  if(cloud.push.subscribed&&!cloud.push.keyMismatch)
+    buttons+='<button class="btn-ghost" data-act="push-test">ทดสอบส่งจากเซิร์ฟเวอร์</button><button class="btn-ghost" data-act="push-disable">ปิดบนอุปกรณ์นี้</button>';
+  else
+    buttons+='<button class="btn-blue" data-act="push-enable"'+(!vapid||!cloud.user?' disabled':'')+'>'+(cloud.push.keyMismatch?"อัปเดต Web Push":"เปิด Web Push")+'</button>';
+  if(!pc.configured&&cloud.user&&cloud.isAdmin)
+    buttons+='<button class="btn-blue" data-act="push-bootstrap"'+(pc.bootstrapping?' disabled':'')+'>'+(pc.bootstrapping?"กำลังตั้งค่า…":"ตั้งค่า Web Push อัตโนมัติ")+'</button>';
+  buttons+='<button class="btn-ghost" data-act="push-config-refresh">ตรวจสถานะอีกครั้ง</button>'
+    +'<button class="btn-ghost" data-act="push-local-test">ทดสอบแจ้งเตือนในเครื่อง</button>';
   return '<h2 style="margin:22px 16px 4px">การแจ้งเตือนแบบ Push</h2>'
-    +'<div class="setting-row"><div><h3>Web Push</h3><p>'+esc(status)+'</p></div>'
-    +'<span style="display:flex;gap:8px;flex-wrap:wrap">'
-    +(cloud.push.subscribed
-      ?'<button class="btn-ghost" data-act="push-test">ทดสอบส่งจากเซิร์ฟเวอร์</button><button class="btn-ghost" data-act="push-disable">ปิดบนอุปกรณ์นี้</button>'
-      :'<button class="btn-blue" data-act="push-enable"'+(!vapid||!cloud.user?' disabled':'')+'>เปิด Web Push</button>')
-    +'<button class="btn-ghost" data-act="push-local-test">ทดสอบแจ้งเตือนในเครื่อง</button>'
-    +'</span></div>';
+    +'<div class="setting-row"><div><h3>Web Push</h3><p>'+esc(status)
+    +(setupNote?'<br>'+esc(setupNote):"")+'</p></div>'
+    +'<span style="display:flex;gap:8px;flex-wrap:wrap">'+buttons+'</span></div>';
 }
 function enablePush(){
-  var cfg=cloudConfig();
-  if(!cfg.vapidPublicKey){toast("ยังไม่ได้ตั้งค่า VAPID public key จึงยังเปิด Web Push ไม่ได้",true);return;}
   if(!cloud.user){toast("เข้าสู่ระบบก่อนเปิด Web Push",true);return;}
-  refreshPushState().then(function(){
-    if(!cloud.push.supported)throw new Error("เบราว์เซอร์นี้ไม่รองรับ Web Push");
-    return Notification.requestPermission();
-  }).then(function(permission){
-    cloud.push.permission=permission;
-    if(permission!=="granted")throw new Error("ไม่ได้รับสิทธิ์แจ้งเตือน");
-    return navigator.serviceWorker.ready;
-  }).then(function(reg){
-    return reg.pushManager.subscribe({
-      userVisibleOnly:true,
-      applicationServerKey:urlBase64ToUint8Array(cfg.vapidPublicKey)
-    });
-  }).then(function(sub){
-    var json=sub.toJSON();
-    return cloud.client.from("push_subscriptions").upsert({
-      user_id:cloud.user.id,endpoint:sub.endpoint,
-      p256dh:json.keys.p256dh,auth:json.keys.auth,
-      user_agent:navigator.userAgent.slice(0,500),enabled:true
-    },{onConflict:"endpoint"}).then(function(result){
-      if(result.error)throw result.error;
-      cloud.push.subscribed=true;cloud.push.endpoint=sub.endpoint;
-      renderAll();toast("เปิด Web Push บนอุปกรณ์นี้แล้ว");
+  loadPushPublicConfig(false).then(function(){
+    var vapidKey=effectiveVapidPublicKey();
+    if(!vapidKey)throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า Web Push ให้ admin กดตั้งค่าอัตโนมัติใน Settings ก่อน");
+    return refreshPushState().then(function(){
+      if(!cloud.push.supported)throw new Error("เบราว์เซอร์นี้ไม่รองรับ Web Push");
+      return Notification.requestPermission();
+    }).then(function(permission){
+      cloud.push.permission=permission;
+      if(permission!=="granted")throw new Error("ไม่ได้รับสิทธิ์แจ้งเตือน");
+      return navigator.serviceWorker.ready;
+    }).then(function(reg){
+      return reg.pushManager.getSubscription().then(function(existing){
+        var currentKey=existing&&existing.options?arrayBufferToBase64Url(existing.options.applicationServerKey):"";
+        var chain=(existing&&currentKey&&currentKey!==vapidKey)
+          ?existing.unsubscribe():Promise.resolve(true);
+        return chain.then(function(){
+          return reg.pushManager.subscribe({
+            userVisibleOnly:true,
+            applicationServerKey:urlBase64ToUint8Array(vapidKey)
+          });
+        });
+      });
+    }).then(function(sub){
+      var json=sub.toJSON();
+      return cloud.client.rpc("claim_push_subscription",{
+        p_endpoint:sub.endpoint,
+        p_p256dh:json.keys.p256dh,
+        p_auth:json.keys.auth,
+        p_user_agent:navigator.userAgent.slice(0,500)
+      }).then(function(result){
+        if(result.error)throw result.error;
+        cloud.push.subscribed=true;cloud.push.endpoint=sub.endpoint;cloud.push.keyMismatch=false;
+        renderAll();toast("เปิด Web Push บนอุปกรณ์นี้แล้ว");
+      });
     });
   }).catch(function(err){toast("เปิด Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);renderAll();});
 }
@@ -4194,7 +4357,7 @@ function testPush(){
   if(!cloud.user){toast("เข้าสู่ระบบก่อนทดสอบ Web Push",true);return;}
   invokeFunction("send-push",{mode:"test"}).then(function(data){
     if(data.sent>0)toast("ส่ง Web Push ทดสอบจากเซิร์ฟเวอร์แล้ว");
-    else toast("เซิร์ฟเวอร์ยังส่งไม่ได้ อาจยังไม่มี subscription หรือ VAPID secrets",true);
+    else toast("เซิร์ฟเวอร์ยังส่งไม่ได้ อาจยังไม่มี subscription บนอุปกรณ์นี้ หรือยังไม่ได้ตั้งค่า Web Push",true);
   }).catch(function(err){toast("ทดสอบ Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);});
 }
 function localPushTest(){
@@ -4213,7 +4376,19 @@ function localPushTest(){
   }).catch(function(err){toast("ทดสอบแจ้งเตือนในเครื่องไม่สำเร็จ: "+cloudErrorText(err),true);});
 }
 function checkProviderStatus(kind,announce){
-  var fn=kind==="ai"?"ai-assistant":kind==="premium"?"premium-checkout":"send-push";
+  if(kind==="push"){
+    if(!cloud.configured||!cloud.client){
+      cloud.providerStatus.push="not-configured";
+      if(announce)toast("ยังไม่ได้เชื่อม Supabase จึงตรวจ Web Push ไม่ได้",true);
+      return Promise.resolve(false);
+    }
+    return loadPushPublicConfig(true).then(function(pc){
+      if(announce)toast(pc.configured?"Web Push ตั้งค่าแล้ว":"Web Push ยังไม่ได้ตั้งค่า ให้ admin กดตั้งค่าอัตโนมัติใน Settings",!pc.configured);
+      if(ui.view==="settings")renderCenter();
+      return pc.configured;
+    });
+  }
+  var fn=kind==="ai"?"ai-assistant":"premium-checkout";
   if(!cloud.configured||!cloud.client){
     cloud.providerStatus[kind]="not-configured";
     if(announce)toast("ยังไม่ได้เชื่อม Supabase จึงตรวจ provider ไม่ได้",true);
@@ -4235,7 +4410,9 @@ window.XFeedCloud={
   getStatus:function(){return {configured:cloud.configured,status:cloud.status,message:cloud.message,user:cloud.user?{id:cloud.user.id,email:cloud.user.email}:null,profile:cloud.profile};},
   syncNow:function(){return pushCloudState(false);},
   pullNow:function(){return pullCloudState(false);},
-  signOut:function(){return cloud.client?cloud.client.auth.signOut():Promise.resolve();}
+  signOut:function(){return cloud.client?cloud.client.auth.signOut():Promise.resolve();},
+  getPushConfig:function(){return {configured:cloud.pushConfig.configured,source:cloud.pushConfig.source,hasPublicKey:!!effectiveVapidPublicKey(),isAdmin:cloud.isAdmin,isModerator:cloud.isModerator,subscribed:cloud.push.subscribed,keyMismatch:cloud.push.keyMismatch};},
+  loadPushConfig:function(){return loadPushPublicConfig(true);}
 };
 
 
@@ -4305,7 +4482,7 @@ if(!/(?:access_token|refresh_token|error_description|type=recovery)=/.test(locat
 else renderAll();
 initCloud();
 registerServiceWorker();
-setTimeout(function(){refreshPushState();checkProviderStatus("ai",false);checkProviderStatus("premium",false);checkProviderStatus("push",false);},1200);
+setTimeout(function(){refreshPushState();checkProviderStatus("ai",false);checkProviderStatus("premium",false);loadPushPublicConfig(false).then(function(){refreshPushState();});},1200);
 if(publishedOnLoad)
   toast("โพสต์ที่ตั้งเวลาไว้ "+publishedOnLoad+" รายการเผยแพร่แล้ว",false,"ดูฟีด",function(){go("home");});
 setInterval(function(){publishDueScheduled(false);},20000);
