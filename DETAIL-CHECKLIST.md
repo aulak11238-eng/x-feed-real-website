@@ -356,3 +356,33 @@
 - ✅ บัญชีแรกโพสต์ บัญชีที่สองเห็นโพสต์จาก backend และกดไลก์ sync สำเร็จ
 - ✅ กลับเข้าบัญชีแรกแล้วโพสต์และไลก์ยังอยู่
 - ✅ บัญชีใหม่ใช้ handle ที่กรอกตอนสมัครจริง
+
+## 12. รอบ cron / moderation / Web Push / provider integration
+
+### โค้ดที่เพิ่ม
+
+- ✅ Migration moderation: `user_roles`, `content_reports`, `moderation_actions`,
+  โพสต์ซ่อนโดยผู้ดูแล, บัญชีถูกระงับ, RLS/grants, RPC `submit_content_report`
+  และ `moderate_report`, audit log
+- ✅ Frontend รายงานโพสต์จริงเข้า backend เมื่อ login และโพสต์อยู่บน Supabase;
+  โพสต์ตัวอย่าง/local ยังรายงานเฉพาะในเครื่องและแสดงข้อความตามจริง
+- ✅ หน้า `#/moderation` เฉพาะ role admin/moderator: dismiss/resolve,
+  hide/remove/restore post, suspend/unsuspend profile, audit log ล่าสุด
+- ✅ Migration scheduled cron: เปิด `pg_cron`, job ทุก 1 นาที,
+  ใช้ scheduled id เป็น post id, `FOR UPDATE SKIP LOCKED`, เคารพ author handle
+  ปัจจุบัน, suspended profile, community/quote ที่ยังมีอยู่, poll/media/location
+- ✅ Frontend เมื่อ login ไม่เผยแพร่ scheduled cloud เอง จึงไม่ซ้ำกับ server cron;
+  pull จะตัดคิวที่ server เผยแพร่แล้ว และ scheduled media upload ไป Storage ก่อน sync
+- ✅ PWA/Web Push: `sw.js`, `manifest.webmanifest`, icons ต้นฉบับ,
+  `push_subscriptions`, `push_outbox`, trigger จาก notifications,
+  UI เปิด/ปิด/ทดสอบ และสถานะรอ VAPID อย่างชัดเจน
+- ✅ Edge Functions: `send-push`, `ai-assistant`, `premium-checkout`
+  พร้อม `supabase/config.toml`; secret อ่านจาก environment เท่านั้น
+- ✅ Storage migration: policy แยก bucket, public read, write เฉพาะ
+  `<auth.uid()>/...`, file size/MIME limits
+- ⚠️ ยังไม่ได้ deploy/ทดสอบกับ Supabase จริงในรอบเขียนโค้ดนี้ จึงยังไม่ยืนยันว่า
+  cron job, Edge Functions, Storage policy count และ Web Push ทำงานบน production
+- ⚠️ Web Push ยังส่งจริงไม่ได้จนกว่าจะสร้าง VAPID keys, ใส่ public key ใน frontend,
+  ตั้ง private key/webhook secret ใน Edge Function secrets และ Vault
+- ⚠️ AI/Premium ยังไม่ใช่บริการจริงจนกว่าจะเชื่อม provider และทดสอบ checkout/webhook
+- ⚠️ เทรนด์และบัญชี/โพสต์ตัวอย่างยังเป็นข้อมูลสมมติ ไม่ใช่ข้อมูล X จริง

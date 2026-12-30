@@ -59,8 +59,8 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - ถ้ายังไม่เติม Supabase config หรือยังไม่เข้าสู่ระบบ ข้อมูลจะเก็บใน `localStorage`
   ของเบราว์เซอร์เครื่องนั้นเท่านั้น ไม่ sync ข้ามเครื่อง และหายเมื่อล้างข้อมูลเบราว์เซอร์
   เมื่อเชื่อม Supabase และ login แล้ว ข้อมูลหลักจะ sync ผ่าน backend ตามหัวข้อระบบบัญชีด้านล่าง
-- โพสต์ตั้งเวลาจะเผยแพร่เมื่อถึงเวลาขณะเปิดเว็บอยู่ หรือเมื่อเปิดเว็บครั้งถัดไป
-  หลังเลยเวลาแล้วเท่านั้น ถ้าปิดเว็บไว้ โพสต์จะไม่ถูกเผยแพร่เองระหว่างนั้น
+- โพสต์ตั้งเวลาในโหมด local จะเผยแพร่เมื่อเปิดเว็บอยู่/เปิดครั้งถัดไป
+  ส่วนเมื่อ login และคิว sync แล้ว server cron จะเผยแพร่ให้แม้ปิดเว็บอยู่
 - สื่อที่แนบถูกเก็บเป็น data URL ในเครื่อง จึงจำกัดขนาดไฟล์และงบพื้นที่รวมไว้เพื่อไม่ให้เกินโควตา
   ของเบราว์เซอร์ วิดีโอแนบได้เพียงชิ้นเดียวและไม่ผสมกับสื่ออื่น หากไฟล์ใหญ่เกิน เว็บจะแจ้งเตือนให้เลือกไฟล์เล็กลง
 - การเปิดหลายแท็บจะโหลดสถานะล่าสุดจากแท็บอื่น แต่ไม่ใช่การ sync ข้ามเครื่องหรือการแก้ไขพร้อมกันแบบเรียลไทม์
@@ -101,11 +101,36 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 
 ### ข้อจำกัดของ backend เวอร์ชันเตรียมเชื่อม
 
-- ยังไม่ได้ยืนยันกับ Supabase project จริง ต้องรัน schema และทดสอบสอง session หลังเติม config
-- Scheduled posts sync คิวข้ามเครื่อง แต่ยังเผยแพร่เมื่อมีเว็บเปิดอยู่หรือเปิดเว็บครั้งถัดไป ไม่มี server cron/push notification
-- Grok, Premium, เทรนด์ และบัญชี/โพสต์ตัวอย่างยังเป็น simulation/local data ไม่ใช่บริการจริง
-- Report/block/mute sync เป็นค่าของบัญชี แต่ยังไม่มีระบบผู้ดูแลหรือการบังคับใช้ฝั่งเซิร์ฟเวอร์แบบแพลตฟอร์มจริง
+- Scheduled cron/moderation/push/provider code เพิ่มแล้ว แต่ต้อง deploy และยืนยันบน Supabase จริงก่อนอ้างว่า production ทำงาน
+- Grok/Premium ยังเป็น simulation จนกว่าจะเชื่อม AI/payment provider; เทรนด์และบัญชี/โพสต์ตัวอย่างยังเป็น local data
+- Report โพสต์จริงเข้า moderation backend แล้ว ส่วน block/mute ยังเป็นค่าของบัญชีผู้ใช้
 
 ## สถานะ backend ปัจจุบัน
 
 เชื่อม Supabase project `x-feed-real-website` (Singapore, Free plan) แล้ว ทดสอบสมัคร/login สองบัญชี โพสต์ข้ามบัญชี กดไลก์ sync และ handle ตอนสมัครผ่านจริงเมื่อ 2026-12-30
+
+## Backend รอบล่าสุด: cron, moderation, Web Push และ provider integration
+
+โค้ดชุดนี้เพิ่ม migration/Edge Function สำหรับข้อจำกัดเดิม โดยยังไม่ใส่ secret ลง repo:
+
+- **Scheduled publishing ฝั่งเซิร์ฟเวอร์**: migration เปิด `pg_cron`, สร้าง job
+  `xfeed-publish-scheduled-posts` ทุก 1 นาที และใช้ scheduled id เป็น post id
+  เพื่อกันโพสต์ซ้ำ เมื่อ login หน้าเว็บจะไม่เผยแพร่คิว cloud เอง แต่จะ pull
+  ผลจากเซิร์ฟเวอร์แทน โหมด local ยังเผยแพร่เมื่อเปิดเว็บตามเดิม
+- **Moderation backend**: ตาราง `user_roles`, `content_reports`,
+  `moderation_actions`, RPC รายงาน/ดำเนินการ, คิวผู้ดูแล `#/moderation`,
+  ซ่อน/ลบ/กู้คืนโพสต์, ระงับ/เลิกระงับบัญชี และ audit log
+  ผู้ใช้ทั่วไปอ่านได้เฉพาะรายงานของตัวเอง
+- **Web Push infrastructure**: `sw.js`, `manifest.webmanifest`, icons,
+  ตาราง `push_subscriptions`/`push_outbox`, UI เปิด/ปิด/ทดสอบ และ Edge Function
+  `send-push` ที่อ่าน VAPID secrets จาก environment เท่านั้น
+  ตอนนี้ `vapidPublicKey` ยังว่าง UI จึงแสดงสถานะรอตั้งค่าและไม่เปิด subscription
+- **AI/Premium integration points**: Edge Function `ai-assistant`
+  (OpenAI-compatible) และ `premium-checkout` ตรวจสถานะ provider ได้
+  แต่ยังไม่มี AI/payment secret จึงยังเป็นผู้ช่วยในเครื่อง/Premium จำลอง
+  และไม่มีการเรียกเก็บเงินจริง
+- **Storage**: migration สร้าง policy แยก bucket `avatars`/`covers`/`media`
+  อ่านสาธารณะ เขียนเฉพาะโฟลเดอร์ `<auth.uid()>/...` พร้อม file size/MIME limits
+
+สิ่งที่ต้องตั้งค่าใน Supabase Dashboard หลัง deploy อยู่ใน
+[`supabase/README.md`](supabase/README.md) หัวข้อ “ตั้งค่าหลัง deploy รอบ cron/moderation/push”

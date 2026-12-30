@@ -4,13 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: https:; connect-src https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob: https: 'self'; media-src data: blob: https:; connect-src https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="description" content="เว็บฟีดสไตล์ X โพสต์ แนบรูป/GIF/วิดีโอ ตั้งเวลาโพสต์ ใช้แบบ local ได้ และเชื่อม Supabase เพื่อบัญชีและ sync ข้ามเครื่องเมื่อกำหนดค่าแล้ว">
 <script>
 /* Supabase public config: เติม Project URL และ publishable/anon key เท่านั้น ห้ามใส่ service_role/secret key */
 window.XFEED_SUPABASE_CONFIG = {
   url: "https://fxprmhcsaxjztgaguidf.supabase.co",
-  publishableKey: "sb_publishable_TM4cJMsGVfsZzyfUY1LAFA_93A8bv4z"
+  publishableKey: "sb_publishable_TM4cJMsGVfsZzyfUY1LAFA_93A8bv4z",
+  // เติมเฉพาะ VAPID public key หลังสร้างคู่กุญแจ ห้ามใส่ private key ที่นี่
+  vapidPublicKey: ""
 };
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23000'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' fill='%23fff' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E">
@@ -1522,13 +1530,13 @@ function viewBookmarks(){
 
 function viewScheduled(){
   var h=topbar("โพสต์ที่ตั้งเวลา", state.scheduled.length?state.scheduled.length+" รายการในคิว":"ยังไม่มีรายการในคิว");
-  h+='<div class="sim-banner">โพสต์จะเผยแพร่เองเมื่อถึงเวลา <b>ขณะเปิดเว็บอยู่</b> และถ้าปิดเว็บไปก่อน เมื่อเปิดเว็บครั้งถัดไปหลังเวลาแล้ว ระบบจะเผยแพร่ให้ทันที เวลาแสดงตามเขตเวลาของเครื่องนี้</div>';
+  h+='<div class="sim-banner">'+(cloud.user?'เมื่อเข้าสู่ระบบ คิวนี้ sync ไป Supabase และ <b>server cron ทุก 1 นาที</b> จะเผยแพร่ให้แม้ปิดเว็บอยู่ หน้าเว็บจะไม่เผยแพร่ซ้ำเอง':'โหมดในเครื่อง: โพสต์จะเผยแพร่เมื่อเปิดเว็บอยู่ หรือเมื่อเปิดเว็บครั้งถัดไปหลังเวลาที่ตั้งไว้ เข้าสู่ระบบเพื่อใช้ server cron')+' เวลาแสดงตามเขตเวลาของเครื่องนี้</div>';
   if(!state.scheduled.length)
     return h+'<div class="empty"><h2>คิวยังว่าง</h2><p>เขียนโพสต์แล้วแตะไอคอนนาฬิกาในช่องเขียนโพสต์ เพื่อเลือกวันและเวลาเผยแพร่</p>'
       +'<button class="btn-blue" data-act="nav" data-view="home">ไปเขียนโพสต์</button></div>';
   h+=state.scheduled.slice().sort(function(a,b){return a.at-b.at;}).map(function(s){
     return '<div class="post" style="cursor:default">'+avatarHTML(getUser(state.me.handle),40)
-      +'<div class="body"><div class="sched-banner" style="padding-top:0">'+ic("calendar")+'<span>'+esc(fmtDateTime(s.at))+(s.at<=Date.now()?' · เลยเวลาแล้ว จะเผยแพร่เมื่อตรวจคิว':' · '+fmtRemaining(s.at))+'</span></div>'
+      +'<div class="body"><div class="sched-banner" style="padding-top:0">'+ic("calendar")+'<span>'+esc(fmtDateTime(s.at))+(s.at<=Date.now()?(cloud.user?' · ถึงเวลาแล้ว รอ server cron เผยแพร่':' · เลยเวลาแล้ว จะเผยแพร่เมื่อตรวจคิว'):' · '+fmtRemaining(s.at))+'</span></div>'
       +(s.text?'<div class="post-text">'+richText(s.text)+'</div>':"")
       +(s.location?'<div class="loc-line">📍 '+esc(s.location)+'</div>':"")
       +(s.mediaList&&s.mediaList.length?mediaListHTML(s.mediaList,false):s.media?'<div class="post-media">'+mediaHTML(s.media)+'</div>':"")
@@ -1629,8 +1637,10 @@ function viewPostDetail(){
 }
 
 function viewGrok(){
-  var h=topbar("Grok","โหมดจำลองในเครื่อง");
-  h+='<div class="sim-banner"><b>จำลองเท่านั้น:</b> นี่ไม่ใช่ Grok จริง คำตอบสร้างจากโพสต์ในฟีดของเว็บนี้เท่านั้น ไม่มีการเชื่อมต่อ AI ภายนอก</div>';
+  var aiReady=cloud.providerStatus.ai==="configured";
+  var h=topbar("Grok",aiReady?"AI provider เชื่อมแล้ว":"ผู้ช่วยในเครื่อง / รอเชื่อม AI provider");
+  h+='<div class="sim-banner">'+(aiReady?'<b>AI provider เชื่อมแล้ว:</b> คำตอบมาจาก Edge Function ที่ผู้ดูแลตั้งค่าไว้ แต่ยังไม่ใช่ Grok/X อย่างเป็นทางการ':'<b>ยังไม่ใช่ Grok จริง:</b> ตอนนี้เป็นผู้ช่วยในเครื่องที่ตอบจากโพสต์ในฟีดนี้เท่านั้น จุดเชื่อม AI provider เตรียมไว้ใน Supabase Edge Function แล้ว ต้องใส่ AI secrets ก่อนจึงจะเรียก AI ภายนอกได้')+'</div>';
+  h+='<div class="section-pad" style="padding-bottom:0"><button class="btn-ghost" data-act="ai-provider-check">ตรวจสถานะ AI provider</button></div>';
   h+='<div class="chips">'
     +["สรุปฟีดวันนี้ให้หน่อย","มีเทรนด์อะไรบ้าง","โพสต์ไหนได้รับความนิยมสุด","ค้นหาเรื่องเว็บจริง"].map(function(q){
       return '<button class="chip" data-act="grok-ask" data-q="'+esc(q)+'">'+esc(q)+'</button>';
@@ -1642,14 +1652,16 @@ function viewGrok(){
     h+='<div class="bubble '+(m.from==="me"?"me":"them")+'">'+esc(m.text)+(m.ts?'<span class="tm">'+esc(fmtDateTime(m.ts))+'</span>':"")+'</div>';
   });
   h+='</div>';
-  h+='<div class="chat-bar"><div class="field"><textarea id="grokText" rows="1" maxlength="1000" placeholder="ถาม Grok จำลอง…" aria-label="ถาม Grok จำลอง"></textarea></div>'
+  h+='<div class="chat-bar"><div class="field"><textarea id="grokText" rows="1" maxlength="1000" placeholder="ถามผู้ช่วย…" aria-label="ถามผู้ช่วย"></textarea></div>'
     +'<button class="send-btn" data-act="grok-send" aria-label="ส่งคำถาม">'+ic("send")+'</button></div>';
   return h;
 }
 
 function viewPremium(){
-  var h=topbar("Premium","โหมดจำลอง");
-  h+='<div class="sim-banner"><b>จำลองเท่านั้น:</b> ไม่มีการตัดเงินจริง ไม่ต้องใส่บัตร เปิดใช้เพื่อทดลองเครื่องหมายยืนยันและเขียนโพสต์ยาวขึ้นได้ทันที</div>';
+  var payReady=cloud.providerStatus.premium==="configured";
+  var h=topbar("Premium",payReady?"รอเปิด checkout ของ provider":"โหมดจำลอง / รอเชื่อม payment provider");
+  h+='<div class="sim-banner"><b>'+(payReady?'พบ payment provider config แต่ checkout ยังไม่เปิดใช้':'ยังไม่เชื่อม payment provider')+':</b> ไม่มีการตัดเงินจริง ไม่ต้องใส่บัตร Premium ด้านล่างเป็นโหมดจำลองในเครื่องเท่านั้น</div>'
+    +'<div class="section-pad"><button class="btn-ghost" data-act="premium-provider-check">ตรวจสถานะ payment provider</button></div>';
   if(state.me.premium){
     h+='<div class="section-pad"><h2 style="margin-top:0">คุณใช้ Premium จำลองอยู่ ⭐</h2>'
       +'<p style="color:var(--dim)">เครื่องหมายยืนยันแสดงข้างชื่อของคุณ และเขียนโพสต์ได้สูงสุด 2,000 ตัวอักษร</p>'
@@ -1740,6 +1752,8 @@ function viewSettings(){
   var st=state.settings;
   var h=topbar("การตั้งค่า","บัญชี การแสดงผล ความเป็นส่วนตัว และข้อมูล");
   h+=cloudAccountHTML();
+  h+=pushSettingsHTML();
+  if(cloud.isModerator)h+='<div class="setting-row"><div><h3>คิวดูแลเนื้อหา</h3><p>คุณมีสิทธิ์ผู้ดูแล เปิดรายการรายงานจากผู้ใช้จริง</p></div><button class="btn-blue" data-act="nav" data-view="moderation">เปิดคิวรายงาน'+(cloud.reports.filter(function(r){return r.status==="open"||r.status==="reviewing";}).length?' ('+cloud.reports.filter(function(r){return r.status==="open"||r.status==="reviewing";}).length+')':'')+'</button></div>';
   h+='<div class="setting-row"><div><h3>ธีมพื้นหลัง</h3><p>ดำสนิท สลัว หรือสว่าง</p></div>'
     +settingSeg("theme",[["black","ดำ"],["dim","สลัว"],["light","สว่าง"]])+'</div>';
   h+='<div class="setting-row"><div><h3>สีเน้น</h3><p>ใช้กับปุ่ม ลิงก์ และสถานะที่เลือก</p></div><div style="display:flex;gap:10px">'
@@ -1830,10 +1844,11 @@ function renderCenter(){
   else if(v==="communities") html=viewCommunities();
   else if(v==="community") html=viewCommunity();
   else if(v==="settings") html=viewSettings();
+  else if(v==="moderation") html=viewModeration();
   else html=viewHome();
   var savedRender=captureRenderState();
   document.getElementById("center").innerHTML=html;
-  var titles={home:"หน้าแรก",explore:"สำรวจ",notifs:"การแจ้งเตือน",messages:"ข้อความ",chat:"ข้อความ",bookmarks:"บุ๊กมาร์ก",scheduled:"โพสต์ที่ตั้งเวลา",profile:ui.profileHandle?"@"+ui.profileHandle:"โปรไฟล์",post:"โพสต์",grok:"Grok จำลอง",premium:"Premium จำลอง",lists:"รายการ",list:"รายการ",communities:"ชุมชน",community:"ชุมชน",settings:"การตั้งค่า"};
+  var titles={home:"หน้าแรก",explore:"สำรวจ",notifs:"การแจ้งเตือน",messages:"ข้อความ",chat:"ข้อความ",bookmarks:"บุ๊กมาร์ก",scheduled:"โพสต์ที่ตั้งเวลา",profile:ui.profileHandle?"@"+ui.profileHandle:"โปรไฟล์",post:"โพสต์",grok:"Grok จำลอง",premium:"Premium จำลอง",lists:"รายการ",list:"รายการ",communities:"ชุมชน",community:"ชุมชน",settings:"การตั้งค่า",moderation:"คิวดูแลเนื้อหา"};
   document.title=(ui.notFound?"ไม่พบหน้านี้":(titles[v]||"X Feed"))+" / X Feed standalone";
   initCanvases();
   syncComposer();
@@ -1931,6 +1946,12 @@ function refreshStateFromStorage(){
 }
 function publishDueScheduled(silent){
   refreshStateFromStorage();
+  if(window.cloud&&cloud.user){
+    // Server cron owns cloud scheduled posts. Pulling removes published rows;
+    // never create a second local copy while waiting for the next cron minute.
+    if(state.scheduled.some(function(s){return s.at<=Date.now();}))queueCloudPull();
+    return 0;
+  }
   var now=Date.now();
   var due=state.scheduled.filter(function(s){return s.at<=now;});
   if(!due.length)return 0;
@@ -1939,7 +1960,8 @@ function publishDueScheduled(silent){
   due.sort(function(a,b){return a.at-b.at;}).forEach(function(s){
     var extra=Object.assign({},s);
     if(extra.poll)extra.poll=Object.assign({},extra.poll,{endsAt:now+(extra.poll.durationMs||86400000)});
-    state.posts.unshift(makePost(s.text,s.media,s.at,extra));
+    var publishedPost=makePost(s.text,s.media,now,extra);publishedPost.id=s.id;
+    if(!state.posts.some(function(p){return p.id===s.id;}))state.posts.unshift(publishedPost);
   });
   state.notifs.unshift({id:uid(),icon:"🕐",text:"โพสต์ที่ตั้งเวลาไว้ "+due.length+" รายการเผยแพร่แล้ว",ts:now,read:false,type:"scheduled"});
   if(!save()){
@@ -2248,11 +2270,27 @@ function grokAnswer(q){
 function askGrok(q){
   q=(q||"").trim().slice(0,1000);if(!q){toast("กรุณาเขียนคำถามก่อนส่ง",true);return;}
   state.grokMsgs.push({from:"me",text:q,ts:Date.now()});
-  state.grokMsgs.push({from:"them",text:grokAnswer(q),ts:Date.now()});
   state.grokMsgs=state.grokMsgs.slice(-100);
   if(!save()){renderCenter();return;}
   renderCenter();
-  var gt=document.getElementById("grokText");if(gt)gt.focus();
+  var finish=function(text){
+    state.grokMsgs.push({from:"them",text:text,ts:Date.now()});
+    state.grokMsgs=state.grokMsgs.slice(-100);save();renderCenter();
+    var gt=document.getElementById("grokText");if(gt)gt.focus();
+  };
+  if(cloud.user&&cloud.providerStatus.ai==="configured"){
+    var context=visiblePosts().slice(0,20).map(function(post){
+      return "@"+post.handle+": "+String(post.text||"").slice(0,280);
+    }).join("\n");
+    invokeFunction("ai-assistant",{prompt:q,context:context}).then(function(data){
+      finish(data.text||"AI provider ไม่ได้ส่งคำตอบกลับมา");
+    }).catch(function(){
+      cloud.providerStatus.ai="not-configured";
+      finish("เรียก AI provider ไม่สำเร็จ จึงตอบด้วยผู้ช่วยในเครื่องแทน:\n"+grokAnswer(q));
+    });
+  }else{
+    finish(grokAnswer(q));
+  }
 }
 var CHAT_REPLIES=[
   "รับทราบครับ เดี๋ยวผมดูให้เลย",
@@ -2585,6 +2623,7 @@ document.addEventListener("click", function(ev){
         +'<button data-act="nav" data-view="scheduled">'+ic("calendar")+'โพสต์ที่ตั้งเวลา'+(state.scheduled.length?" ("+state.scheduled.length+")":"")+'</button>'
         +'<button data-act="nav" data-view="bookmarks">'+ic("bookmark")+'บุ๊กมาร์ก</button>'
         +'<button data-act="nav" data-view="settings">'+ic("gear")+'การตั้งค่าและการแสดงผล</button>'
+        +(cloud.isModerator?'<button data-act="nav" data-view="moderation">'+ic("flag")+'คิวดูแลเนื้อหา</button>':"")
         +'<button data-act="download">'+ic("download")+'ดาวน์โหลด index.html</button>'
         +'<button data-act="about">'+ic("spark")+'เกี่ยวกับเว็บนี้</button>'
         +'<button class="danger" data-act="reset-data">'+ic("refresh")+'รีเซ็ตข้อมูลทั้งหมด</button>');
@@ -2763,16 +2802,22 @@ document.addEventListener("click", function(ev){
       state.muted=state.muted.filter(function(h){return h!==handle;});save();rerenderKeep();toast("เลิกปิดเสียง @"+handle+" แล้ว");break;
     case "report": {
       closePop();
-      openModal(modalHead("รายงานโพสต์")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">รายงานนี้เก็บในเครื่องและซ่อนโพสต์จากฟีดของคุณ ไม่ได้ส่งไป X จริง</p>'
+      var reportPost=findPost(id);
+      var canBackendReport=!!(cloud.user&&reportPost&&cloud.remotePostIds[id]);
+      openModal(modalHead("รายงานโพสต์")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(canBackendReport?'รายงานจะส่งเข้าคิวผู้ดูแลของเว็บนี้บน Supabase และซ่อนโพสต์จากฟีดของคุณ ไม่ได้ส่งไป X จริง':'โพสต์นี้เป็นข้อมูลในเครื่อง/ตัวอย่าง หรือคุณยังไม่ได้เข้าสู่ระบบ รายงานจึงเก็บในเครื่องและซ่อนโพสต์จากฟีดของคุณเท่านั้น')+'</p>'
         +["สแปมหรือหลอกลวง","คุกคามหรือเกลียดชัง","ข้อมูลเท็จ","เนื้อหาไม่เหมาะสม","อื่น ๆ"].map(function(r){
           return '<button class="listrow" data-act="report-submit" data-id="'+esc(id)+'" data-reason="'+esc(r)+'"><span class="grow"><span class="t">'+r+'</span></span></button>';
         }).join("")+'</div>');
       break; }
     case "report-submit": {
-      var rp2=findPost(id);
-      state.reports.push({postId:id,reason:el.getAttribute("data-reason"),ts:Date.now()});
+      var rp2=findPost(id), reportReason=el.getAttribute("data-reason");
+      state.reports.push({postId:id,reason:reportReason,ts:Date.now()});
       if(rp2)rp2.hidden=true;
-      if(!save()){renderAll();break;}closeModal();if(ui.view==="post"&&ui.postId===id)go("home");else renderAll();toast("ขอบคุณ รายงานถูกบันทึกในเครื่องและซ่อนโพสต์แล้ว");break; }
+      if(!save()){renderAll();break;}closeModal();if(ui.view==="post"&&ui.postId===id)go("home");else renderAll();
+      if(cloud.user&&cloud.remotePostIds[id]){
+        submitBackendReport(id,reportReason);
+      }else toast("ขอบคุณ รายงานถูกบันทึกในเครื่องและซ่อนโพสต์แล้ว");
+      break; }
     case "connections": openConnections(handle,el.getAttribute("data-kind")); break;
     case "profile-message": startConversation(handle); break;
     case "profile-menu":
@@ -2860,6 +2905,15 @@ document.addEventListener("click", function(ev){
       applySettings();renderAll();break; }
     case "data-export": exportData(); break;
     case "data-import": pickFile("import","application/json,.json"); break;
+    case "push-enable": enablePush(); break;
+    case "push-disable": disablePush(); break;
+    case "push-test": testPush(); break;
+    case "push-local-test": localPushTest(); break;
+    case "moderation-action":
+      moderateReport(el.getAttribute("data-id"),el.getAttribute("data-action")); break;
+    case "moderation-refresh": pullCloudNow(true); break;
+    case "ai-provider-check": checkProviderStatus("ai",true); break;
+    case "premium-provider-check": checkProviderStatus("premium",true); break;
     case "premium-on":
       state.me.premium=true; save(); renderAll();
       toast("เปิด Premium จำลองแล้ว ไม่มีการตัดเงินจริง"); break;
@@ -3109,11 +3163,14 @@ var cloud = {
   syncing:false, pulling:false, suppress:false, initialized:false,
   profilesById:{}, profilesByHandle:{}, remotePostIds:{}, remoteReplyIds:{},
   remoteScheduledIds:{}, remoteFollowing:{}, remoteMessageIds:{},
-  pendingMigration:null, desiredProfile:null, authEvent:null
+  pendingMigration:null, desiredProfile:null, authEvent:null,
+  isModerator:false, roles:[], reports:[], moderationActions:[],
+  providerStatus:{ai:"unknown",premium:"unknown",push:"unknown"},
+  push:{supported:false,permission:"default",subscribed:false,endpoint:null,swReady:false,message:""}
 };
 function cloudConfig(){
   var c = window.XFEED_SUPABASE_CONFIG || {};
-  return {url:String(c.url||"").trim().replace(/\/+$/,""), key:String(c.publishableKey||c.anonKey||"").trim()};
+  return {url:String(c.url||"").trim().replace(/\/+$/,""), key:String(c.publishableKey||c.anonKey||"").trim(), vapidPublicKey:String(c.vapidPublicKey||"").trim()};
 }
 function cloudConfigValid(){
   if(typeof window.__XFEED_SUPABASE_CLIENT_FACTORY__==="function")return true;
@@ -3337,6 +3394,7 @@ function signOutCloud(){
 function handleCloudSession(user,event){
   if(!user){
     cloud.user=null;cloud.profile=null;cloud.pendingMigration=null;
+    cloud.isModerator=false;cloud.roles=[];cloud.reports=[];cloud.moderationActions=[];
     unsubscribeCloudRealtime();
     setCloudStatus("signed-out","ยังไม่ได้เข้าสู่ระบบ");
     return Promise.resolve();
@@ -3395,7 +3453,7 @@ function ensureCloudProfile(){
 function subscribeCloudRealtime(){
   unsubscribeCloudRealtime();
   if(!cloud.client||!cloud.user||!cloud.client.channel)return;
-  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members"];
+  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members","content_reports","user_roles","moderation_actions"];
   var channel=cloud.client.channel("xfeed-sync-"+cloud.user.id);
   tables.forEach(function(table){
     var filter=null;
@@ -3427,7 +3485,8 @@ function profileToUser(profile,followerCount){
     name:profile.display_name||profile.handle,handle:profile.handle,hue:profile.hue==null?210:profile.hue,
     avatar:profile.avatar_url||null,coverImg:profile.cover_url||null,coverHue:profile.cover_hue==null?210:profile.cover_hue,
     verified:!!profile.premium,followers:followerCount||0,bio:profile.bio||"",
-    location:profile.location||"",website:profile.website||"",remoteId:profile.id
+    location:profile.location||"",website:profile.website||"",remoteId:profile.id,
+    suspended:!!profile.suspended_at,suspensionReason:profile.suspension_reason||""
   };
 }
 function pullCloudNow(manual){
@@ -3460,7 +3519,10 @@ function pullCloudState(manual,keepLocalMine){
     cloudSelect("notifications","created_at",false,500),
     cloudSelect("messages","created_at",true,3000),
     cloudSelect("communities","created_at",true,500),
-    cloudSelect("community_members",null,true,20000)
+    cloudSelect("community_members",null,true,20000),
+    cloudSelect("user_roles",null,true,100).catch(function(){return [];}),
+    cloudSelect("content_reports","created_at",false,500).catch(function(){return [];}),
+    cloudSelect("moderation_actions","created_at",false,200).catch(function(){return [];})
   ]).then(function(results){
     data.profiles=results[0];data.posts=results[1].filter(function(p){return !p.deleted_at;});
     data.replies=results[2].filter(function(r){return !r.deleted_at;});
@@ -3471,6 +3533,7 @@ function pullCloudState(manual,keepLocalMine){
     data.scheduled=results[10].filter(function(x){return !x.published_at;});
     data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;});
     data.communities=results[13];data.communityMembers=results[14];
+    data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];
     mergeCloudData(data,keepLocalMine);
     cloud.suppress=false;cloud.pulling=false;
     setCloudStatus("synced","sync แล้ว");
@@ -3510,6 +3573,10 @@ function mergeCloudData(data,keepLocalMine){
     var created=new Date(myProfile.created_at||Date.now());
     if(!isNaN(created.getTime()))state.me.joined=created.toLocaleDateString("th-TH",{month:"long",year:"numeric"});
   }
+  cloud.roles=(data.roles||[]).filter(function(r){return r.user_id===cloud.user.id;});
+  cloud.isModerator=cloud.roles.some(function(r){return r.role==="admin"||r.role==="moderator";});
+  cloud.reports=cloud.isModerator?(data.reports||[]):[];
+  cloud.moderationActions=cloud.isModerator?(data.moderationActions||[]):[];
   cloud.remoteFollowing={};
   state.me.following.forEach(function(h){cloud.remoteFollowing[h]=true;});
 
@@ -3556,7 +3623,8 @@ function mergeCloudData(data,keepLocalMine){
       editedAt:p.edited_at?cloudDateMs(p.edited_at):null,
       likes:likeCounts[p.id]||0,reposts:repostCounts[p.id]||0,views:Number(p.view_count||0),
       replies:replies,liked:!!myLikes[p.id],reposted:!!myReposts[p.id],bookmarked:!!myBookmarks[p.id],
-      mine:p.author_id===cloud.user.id,hidden:local?!!local.hidden:false
+      mine:p.author_id===cloud.user.id,hidden:!!p.moderation_hidden_at||(local?!!local.hidden:false),
+      moderationHidden:!!p.moderation_hidden_at
     };
   });
   var syncedBefore=meta.syncedPostIds||{};
@@ -3604,7 +3672,11 @@ function mergeCloudData(data,keepLocalMine){
     var payload=isObj(x.payload)?x.payload:{};
     return Object.assign({},payload,{id:x.id,at:cloudDateMs(x.publish_at)});
   });
-  var localScheduled=state.scheduled.filter(function(x){return !cloud.remoteScheduledIds[x.id];});
+  var publishedScheduledIds={};
+  data.posts.forEach(function(p){publishedScheduledIds[p.id]=true;});
+  var localScheduled=state.scheduled.filter(function(x){
+    return !cloud.remoteScheduledIds[x.id]&&!publishedScheduledIds[x.id];
+  });
   state.scheduled=remoteScheduled.concat(localScheduled).sort(function(a,b){return a.at-b.at;});
 
   state.notifs=data.notifications.map(function(n){
@@ -3846,11 +3918,19 @@ function pushCloudState(manual){
   });
 
   chain=chain.then(function(){
-    var rows=state.scheduled.map(function(x){
-      var payload=Object.assign({},x);delete payload.at;
-      return {id:x.id,user_id:cloud.user.id,payload:payload,publish_at:new Date(x.at).toISOString(),published_at:null};
+    var rows=[],scheduledMediaChain=Promise.resolve();
+    state.scheduled.forEach(function(x){
+      scheduledMediaChain=scheduledMediaChain.then(function(){
+        return uploadMediaList(x.mediaList&&x.mediaList.length?x.mediaList:(x.media?[x.media]:[]),"posts/"+x.id);
+      }).then(function(mediaList){
+        x.mediaList=mediaList;x.media=mediaList[0]||null;
+        var payload=Object.assign({},x);delete payload.at;
+        var row={id:x.id,user_id:cloud.user.id,payload:payload,publish_at:new Date(x.at).toISOString()};
+        if(!cloud.remoteScheduledIds[x.id])row.published_at=null;
+        rows.push(row);
+      });
     });
-    return cloudUpsert("scheduled_posts",rows,{onConflict:"id"}).then(function(){
+    return scheduledMediaChain.then(function(){return cloudUpsert("scheduled_posts",rows,{onConflict:"id"});}).then(function(){
       var current={};rows.forEach(function(r){current[r.id]=true;cloud.remoteScheduledIds[r.id]=true;});
       var jobs=Object.keys(cloud.remoteScheduledIds).filter(function(id){return !current[id];})
         .map(function(id){return cloudDelete("scheduled_posts",{id:id,user_id:cloud.user.id});});
@@ -3941,6 +4021,216 @@ function pushCloudMessages(meta){
     return Promise.all(jobs).then(function(){meta.syncedMessageIds=current;saveCloudMeta(meta);});
   });
 }
+/* ---------------- moderation, Web Push, provider integration points ---------------- */
+function submitBackendReport(postId,reason){
+  if(!cloud.client||!cloud.user)return Promise.resolve(false);
+  return cloud.client.rpc("submit_content_report",{p_post_id:postId,p_reason:reason,p_details:""})
+    .then(function(result){
+      if(result.error)throw result.error;
+      toast("ส่งรายงานเข้าคิวผู้ดูแลของเว็บนี้แล้ว และซ่อนโพสต์จากฟีดของคุณ");
+      return true;
+    }).catch(function(err){
+      toast("ซ่อนโพสต์แล้ว แต่ส่งรายงานเข้า backend ไม่สำเร็จ: "+cloudErrorText(err),true);
+      return false;
+    });
+}
+function viewModeration(){
+  var h=topbar("คิวดูแลเนื้อหา",cloud.isModerator?"เฉพาะผู้ดูแล":"ต้องมีสิทธิ์ผู้ดูแล",true);
+  if(!cloud.user)return h+'<div class="empty"><h2>เข้าสู่ระบบก่อน</h2><p>คิวรายงานเปิดเฉพาะบัญชีที่มี role admin/moderator ใน Supabase</p><button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button></div>';
+  if(!cloud.isModerator)return h+'<div class="empty"><h2>ไม่มีสิทธิ์ผู้ดูแล</h2><p>บัญชีนี้ยังไม่มี role ในตาราง user_roles ผู้ดูแลระบบต้องเพิ่ม UUID ของบัญชีนี้ใน Supabase Dashboard ก่อน หน้าเว็บยกสิทธิ์ให้ตัวเองไม่ได้</p></div>';
+  h+='<div class="sim-banner">รายงานจากผู้ใช้จริงใน Supabase การซ่อน/ลบ/ระงับมีผลฝั่งเซิร์ฟเวอร์และบันทึก audit log</div>'
+    +'<div class="section-pad"><button class="btn-ghost" data-act="moderation-refresh">รีเฟรชคิว</button></div>';
+  if(!cloud.reports.length)h+='<div class="empty"><h2>ยังไม่มีรายงาน</h2><p>เมื่อผู้ใช้รายงานโพสต์จริง รายการจะปรากฏที่นี่</p></div>';
+  h+=cloud.reports.map(function(r){
+    var post=findPost(r.post_id);
+    var reporter=cloud.profilesById[r.reporter_id], reported=cloud.profilesById[r.reported_user_id];
+    var open=r.status==="open"||r.status==="reviewing";
+    return '<section class="info-card" style="margin:12px 16px">'
+      +'<h3 style="margin-top:0">'+esc(r.reason)+' · '+esc(r.status)+'</h3>'
+      +'<p style="color:var(--dim)">ผู้รายงาน: @'+esc(reporter?reporter.handle:r.reporter_id)
+      +'<br>เจ้าของโพสต์: @'+esc(reported?reported.handle:r.reported_user_id)
+      +'<br>'+esc(fmtDateTime(cloudDateMs(r.created_at)))+'</p>'
+      +(post?'<div class="post-text">'+richText(post.text||"")+'</div>':'<p style="color:var(--dim)">โพสต์ถูกลบหรือไม่อยู่ในแคชปัจจุบัน (id: '+esc(r.post_id)+')</p>')
+      +(r.details?'<p>'+esc(r.details)+'</p>':"")
+      +(open?'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+        +'<button class="btn-ghost" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="dismiss">ยกเลิกรายงาน</button>'
+        +'<button class="btn-ghost" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="resolve">ปิดเรื่อง</button>'
+        +'<button class="btn-ghost" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="hide_post">ซ่อนโพสต์</button>'
+        +'<button class="btn-ghost" style="color:var(--red)" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="remove_post">ลบโพสต์</button>'
+        +'<button class="btn-ghost" style="color:var(--red)" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="suspend_profile">ระงับบัญชี</button>'
+        +'</div>'
+        :'<div style="display:flex;gap:8px;flex-wrap:wrap"><span style="color:var(--dim)">ดำเนินการแล้ว: '+esc(r.resolution_action||r.status)+'</span>'
+        +'<button class="btn-ghost" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="restore_post">กู้คืนโพสต์</button>'
+        +'<button class="btn-ghost" data-act="moderation-action" data-id="'+esc(r.id)+'" data-action="unsuspend_profile">เลิกระงับบัญชี</button></div>')
+      +'</section>';
+  }).join("");
+  if(cloud.moderationActions.length){
+    h+='<h2 style="margin:22px 16px 4px">Audit log ล่าสุด</h2>'+cloud.moderationActions.slice(0,20).map(function(a){
+      return '<div class="setting-row"><div><h3>'+esc(a.action)+'</h3><p>'+esc(fmtDateTime(cloudDateMs(a.created_at)))+(a.reason?' · '+esc(a.reason):"")+'</p></div></div>';
+    }).join("");
+  }
+  return h;
+}
+function moderateReport(reportId,action){
+  if(!cloud.client||!cloud.isModerator){toast("ต้องมีสิทธิ์ผู้ดูแล",true);return;}
+  var labels={dismiss:"ยกเลิกรายงานนี้?",resolve:"ปิดเรื่องรายงานนี้?",hide_post:"ซ่อนโพสต์นี้จากผู้ใช้ทั่วไป?",remove_post:"ลบโพสต์นี้?",restore_post:"กู้คืนโพสต์นี้?",suspend_profile:"ระงับบัญชีเจ้าของโพสต์?",unsuspend_profile:"เลิกระงับบัญชีนี้?"};
+  confirmModal(labels[action]||"ยืนยันการดำเนินการ","การดำเนินการนี้มีผลบน Supabase และถูกบันทึกใน audit log","ยืนยัน",function(){
+    cloud.client.rpc("moderate_report",{p_report_id:reportId,p_action:action,p_reason:""})
+      .then(function(result){
+        if(result.error)throw result.error;
+        toast("ดำเนินการดูแลเนื้อหาแล้ว");
+        return pullCloudState(false);
+      }).catch(function(err){toast("ดำเนินการไม่สำเร็จ: "+cloudErrorText(err),true);});
+  });
+}
+function registerServiceWorker(){
+  if(!("serviceWorker" in navigator)||!/^https?:$/.test(location.protocol)){
+    cloud.push.supported=false;cloud.push.message="เบราว์เซอร์นี้ไม่รองรับ service worker หรือไม่ได้เปิดผ่าน HTTPS/localhost";
+    return Promise.resolve(null);
+  }
+  return navigator.serviceWorker.register("sw.js",{scope:"./"}).then(function(reg){
+    cloud.push.swReady=true;
+    return reg;
+  }).catch(function(err){
+    cloud.push.message="ลงทะเบียน service worker ไม่สำเร็จ: "+String(err&&err.message||err);
+    return null;
+  });
+}
+function urlBase64ToUint8Array(base64String){
+  var padding="=".repeat((4-base64String.length%4)%4);
+  var base64=(base64String+padding).replace(/-/g,"+").replace(/_/g,"/");
+  var raw=atob(base64),out=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+function refreshPushState(){
+  cloud.push.supported=("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window);
+  cloud.push.permission=("Notification" in window)?Notification.permission:"unsupported";
+  if(!cloud.push.supported){cloud.push.subscribed=false;return Promise.resolve(cloud.push);}
+  return registerServiceWorker().then(function(){
+    return navigator.serviceWorker.ready;
+  }).then(function(reg){
+    return reg.pushManager.getSubscription();
+  }).then(function(sub){
+    cloud.push.subscribed=!!sub;
+    cloud.push.endpoint=sub?sub.endpoint:null;
+    if(ui.view==="settings")renderCenter();
+    return cloud.push;
+  }).catch(function(){return cloud.push;});
+}
+function pushSettingsHTML(){
+  var cfg=cloudConfig(),vapid=!!cfg.vapidPublicKey;
+  var status;
+  if(!cloud.push.supported&&cloud.push.permission==="unsupported")status="เบราว์เซอร์นี้ไม่รองรับ Web Push (บน iPhone/iPad ต้องติดตั้งเว็บเป็น PWA ก่อน)";
+  else if(!vapid)status="รอตั้งค่า VAPID public key ใน config และ VAPID secrets ใน Supabase Edge Functions — ยังส่ง push จากเซิร์ฟเวอร์ไม่ได้";
+  else if(!cloud.user)status="เข้าสู่ระบบก่อนเปิด Web Push เพื่อผูก subscription กับบัญชีของคุณ";
+  else if(cloud.push.permission==="denied")status="เบราว์เซอร์บล็อกการแจ้งเตือนไว้ ต้องเปิดสิทธิ์ในการตั้งค่าเบราว์เซอร์ก่อน";
+  else if(cloud.push.subscribed)status="เปิด Web Push บนอุปกรณ์นี้แล้ว"+(cloud.providerStatus.push==="configured"?" และเซิร์ฟเวอร์พร้อมส่ง":" (รอตรวจ/ตั้งค่าเซิร์ฟเวอร์ส่ง push)");
+  else status="ยังไม่เปิด Web Push บนอุปกรณ์นี้";
+  return '<h2 style="margin:22px 16px 4px">การแจ้งเตือนแบบ Push</h2>'
+    +'<div class="setting-row"><div><h3>Web Push</h3><p>'+esc(status)+'</p></div>'
+    +'<span style="display:flex;gap:8px;flex-wrap:wrap">'
+    +(cloud.push.subscribed
+      ?'<button class="btn-ghost" data-act="push-test">ทดสอบส่งจากเซิร์ฟเวอร์</button><button class="btn-ghost" data-act="push-disable">ปิดบนอุปกรณ์นี้</button>'
+      :'<button class="btn-blue" data-act="push-enable"'+(!vapid||!cloud.user?' disabled':'')+'>เปิด Web Push</button>')
+    +'<button class="btn-ghost" data-act="push-local-test">ทดสอบแจ้งเตือนในเครื่อง</button>'
+    +'</span></div>';
+}
+function enablePush(){
+  var cfg=cloudConfig();
+  if(!cfg.vapidPublicKey){toast("ยังไม่ได้ตั้งค่า VAPID public key จึงยังเปิด Web Push ไม่ได้",true);return;}
+  if(!cloud.user){toast("เข้าสู่ระบบก่อนเปิด Web Push",true);return;}
+  refreshPushState().then(function(){
+    if(!cloud.push.supported)throw new Error("เบราว์เซอร์นี้ไม่รองรับ Web Push");
+    return Notification.requestPermission();
+  }).then(function(permission){
+    cloud.push.permission=permission;
+    if(permission!=="granted")throw new Error("ไม่ได้รับสิทธิ์แจ้งเตือน");
+    return navigator.serviceWorker.ready;
+  }).then(function(reg){
+    return reg.pushManager.subscribe({
+      userVisibleOnly:true,
+      applicationServerKey:urlBase64ToUint8Array(cfg.vapidPublicKey)
+    });
+  }).then(function(sub){
+    var json=sub.toJSON();
+    return cloud.client.from("push_subscriptions").upsert({
+      user_id:cloud.user.id,endpoint:sub.endpoint,
+      p256dh:json.keys.p256dh,auth:json.keys.auth,
+      user_agent:navigator.userAgent.slice(0,500),enabled:true
+    },{onConflict:"endpoint"}).then(function(result){
+      if(result.error)throw result.error;
+      cloud.push.subscribed=true;cloud.push.endpoint=sub.endpoint;
+      renderAll();toast("เปิด Web Push บนอุปกรณ์นี้แล้ว");
+    });
+  }).catch(function(err){toast("เปิด Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);renderAll();});
+}
+function disablePush(){
+  navigator.serviceWorker.ready.then(function(reg){
+    return reg.pushManager.getSubscription();
+  }).then(function(sub){
+    if(!sub)return null;
+    var endpoint=sub.endpoint;
+    var chain=Promise.resolve();
+    if(cloud.client&&cloud.user){
+      chain=cloud.client.from("push_subscriptions").delete()
+        .eq("endpoint",endpoint).eq("user_id",cloud.user.id)
+        .then(function(result){if(result.error)throw result.error;});
+    }
+    return chain.then(function(){return sub.unsubscribe();});
+  }).then(function(){
+    cloud.push.subscribed=false;cloud.push.endpoint=null;
+    renderAll();toast("ปิด Web Push บนอุปกรณ์นี้แล้ว");
+  }).catch(function(err){toast("ปิด Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);});
+}
+function invokeFunction(name,body){
+  if(!cloud.client||!cloud.client.functions)throw new Error("Supabase client ยังไม่พร้อม");
+  return cloud.client.functions.invoke(name,{body:body||{}}).then(function(result){
+    if(result.error)throw result.error;
+    return result.data||{};
+  });
+}
+function testPush(){
+  if(!cloud.user){toast("เข้าสู่ระบบก่อนทดสอบ Web Push",true);return;}
+  invokeFunction("send-push",{mode:"test"}).then(function(data){
+    if(data.sent>0)toast("ส่ง Web Push ทดสอบจากเซิร์ฟเวอร์แล้ว");
+    else toast("เซิร์ฟเวอร์ยังส่งไม่ได้ อาจยังไม่มี subscription หรือ VAPID secrets",true);
+  }).catch(function(err){toast("ทดสอบ Web Push ไม่สำเร็จ: "+cloudErrorText(err),true);});
+}
+function localPushTest(){
+  if(!("Notification" in window)){toast("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน",true);return;}
+  Notification.requestPermission().then(function(permission){
+    cloud.push.permission=permission;
+    if(permission!=="granted"){toast("ไม่ได้รับสิทธิ์แจ้งเตือน",true);renderAll();return;}
+    return registerServiceWorker().then(function(){return navigator.serviceWorker.ready;})
+      .then(function(reg){
+        return reg.showNotification("X Feed",{
+          body:"นี่คือการแจ้งเตือนทดสอบในเครื่อง ไม่ใช่หลักฐานว่า server push ทำงานแล้ว",
+          icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"xfeed-local-test",
+          data:{url:"./#/notifications"}
+        });
+      }).then(function(){toast("แสดงการแจ้งเตือนทดสอบในเครื่องแล้ว");renderAll();});
+  }).catch(function(err){toast("ทดสอบแจ้งเตือนในเครื่องไม่สำเร็จ: "+cloudErrorText(err),true);});
+}
+function checkProviderStatus(kind,announce){
+  var fn=kind==="ai"?"ai-assistant":kind==="premium"?"premium-checkout":"send-push";
+  if(!cloud.configured||!cloud.client){
+    cloud.providerStatus[kind]="not-configured";
+    if(announce)toast("ยังไม่ได้เชื่อม Supabase จึงตรวจ provider ไม่ได้",true);
+    return Promise.resolve(false);
+  }
+  return invokeFunction(fn,{mode:"status"}).then(function(data){
+    cloud.providerStatus[kind]=data.configured?"configured":"not-configured";
+    if(announce)toast(data.configured?"provider ตั้งค่าแล้ว":"provider ยังไม่ได้ตั้งค่าใน Supabase secrets",!data.configured);
+    if(ui.view==="grok"||ui.view==="premium"||ui.view==="settings")renderCenter();
+    return !!data.configured;
+  }).catch(function(){
+    cloud.providerStatus[kind]="not-configured";
+    if(announce)toast("ยังเรียก Edge Function ไม่ได้ อาจยังไม่ได้ deploy หรือยังไม่ได้ตั้งค่า provider",true);
+    return false;
+  });
+}
+
 window.XFeedCloud={
   getStatus:function(){return {configured:cloud.configured,status:cloud.status,message:cloud.message,user:cloud.user?{id:cloud.user.id,email:cloud.user.email}:null,profile:cloud.profile};},
   syncNow:function(){return pushCloudState(false);},
@@ -3961,7 +4251,7 @@ function applyHash(){
   try{arg=parts[1]?decodeURIComponent(parts[1]):null;}catch(e){arg=null;view="__invalid";}
   if(view==="notifications")view="notifs";
   if(view==="notification")view="notifs";
-  var valid=["home","explore","notifs","messages","bookmarks","scheduled","profile","post","grok","premium","lists","list","communities","community","settings","chat"];
+  var valid=["home","explore","notifs","messages","bookmarks","scheduled","profile","post","grok","premium","lists","list","communities","community","settings","moderation","chat"];
   ui.notFound=null;
   if(valid.indexOf(view)<0){
     ui.view="home";
@@ -4014,6 +4304,8 @@ applySettings();
 if(!/(?:access_token|refresh_token|error_description|type=recovery)=/.test(location.hash))applyHash();
 else renderAll();
 initCloud();
+registerServiceWorker();
+setTimeout(function(){refreshPushState();checkProviderStatus("ai",false);checkProviderStatus("premium",false);checkProviderStatus("push",false);},1200);
 if(publishedOnLoad)
   toast("โพสต์ที่ตั้งเวลาไว้ "+publishedOnLoad+" รายการเผยแพร่แล้ว",false,"ดูฟีด",function(){go("home");});
 setInterval(function(){publishDueScheduled(false);},20000);
