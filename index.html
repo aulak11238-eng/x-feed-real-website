@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<meta name="description" content="เว็บฟีดสไตล์ X โพสต์ แนบรูป/GIF/วิดีโอ ตั้งเวลาโพสต์ ใช้แบบ local ได้ และเชื่อม Supabase เพื่อบัญชีและ sync ข้ามเครื่องเมื่อกำหนดค่าแล้ว">
+<meta name="description" content="เว็บฟีด โพสต์ ตอบกลับ ติดตาม ส่งข้อความ และ sync ข้ามเครื่อง">
 <script>
 /* Supabase public config: เติม Project URL และ publishable/anon key เท่านั้น ห้ามใส่ service_role/secret key */
 window.XFEED_SUPABASE_CONFIG = {
@@ -23,7 +23,7 @@ window.XFEED_SUPABASE_CONFIG = {
 };
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23000'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' fill='%23fff' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E">
-<title>X Feed — เว็บฟีด standalone</title>
+<title>X Feed</title>
 <style>
 :root{
   --bg:#000; --panel:#16181c; --panel2:#1d1f23; --border:#2f3336; --text:#e7e9ea; --dim:#8b98a5;
@@ -412,79 +412,25 @@ var MAX_IMG = 1600000;      /* ~1.6MB สำหรับ GIF/ภาพต้น�
 var MAX_VIDEO = 2600000;    /* ~2.6MB วิดีโอ (localStorage มีพื้นที่จำกัด) */
 var HUES = [210, 262, 330, 16, 145, 190, 45, 0];
 
-var USERS = {
-  techthai:    {name:"เทคไทย",        handle:"techthai",    hue:210, verified:true,  followers:128400, bio:"ข่าวเทคโนโลยี อินเทอร์เน็ต และเครื่องมือใหม่ ๆ อัปเดตทุกวัน"},
-  niran_codes: {name:"นิรันดร์ โค้ด",  handle:"niran_codes", hue:262, verified:false, followers:8420,   bio:"นักพัฒนาเว็บ ชอบทำของเบา ๆ โหลดเร็ว ๆ | JS / CSS"},
-  maya_design: {name:"มายา ดีไซน์",   handle:"maya_design", hue:330, verified:true,  followers:45200,  bio:"Product designer — ออกแบบให้คนใช้จริง ไม่ใช่แค่สวย"},
-  kavin_travel:{name:"กวิน ท่องเที่ยว",handle:"kavin_travel",hue:145, verified:false, followers:19800,  bio:"เที่ยวช้า ๆ เก็บภาพธรรมชาติและเมืองเล็ก ๆ ทั่วไทย"},
-  ploy_food:   {name:"พลอย ชิม",      handle:"ploy_food",   hue:16,  verified:false, followers:63100,  bio:"รีวิวร้านอร่อยแบบไม่อวย จ่ายเองทุกมื้อ"},
-  arthit_space:{name:"อาทิตย์ อวกาศ",  handle:"arthit_space",hue:190, verified:true,  followers:98700,  bio:"เล่าเรื่องอวกาศให้เข้าใจง่าย ดาวเคราะห์ ดาวเทียม และจรวด"},
-  dao_music:   {name:"ดาว มิวสิก",    handle:"dao_music",   hue:45,  verified:false, followers:12300,  bio:"เพลงอินดี้ เพลย์ลิสต์ตอนดึก และคอนเสิร์ตเล็ก ๆ"},
-  slowlife:    {name:"สโลว์ไลฟ์",     handle:"slowlife",    hue:100, verified:false, followers:5400,   bio:"กาแฟตอนเช้า หนังสือเล่มเดิม และวันธรรมดาที่ดี"}
-};
+var USERS = {};
+var LEGACY_SEED_HANDLES = ["techthai","niran_codes","maya_design","kavin_travel","ploy_food","arthit_space","dao_music","slowlife"];
+var LEGACY_SEED_POST_IDS = ["s1","s2","s3","s4","s5","s6","s7","s8"];
+var LEGACY_SEED_CONVO_IDS = ["c1","c2","c3"];
+var LEGACY_SEED_NOTIF_IDS = ["n1","n2","n3","n4"];
+var LEGACY_SEED_LIST_IDS = ["list-tech","list-life"];
+var LEGACY_SEED_COMMUNITY_IDS = ["com-web","com-design","com-travel"];
 
 function seedState(){
-  var now = Date.now(), H = 3600000, M = 60000;
-  function p(id, handle, text, ago, media, likes, reposts, views, replies){
-    return {id:id, handle:handle, text:text, ts:now-ago, media:media||null,
-      likes:likes, reposts:reposts, views:views, replies:replies||[],
-      liked:false, reposted:false, bookmarked:false, mine:false, hidden:false};
-  }
   return {
     v:1,
-    me:{name:"Maison Anurak", handle:"MaisonAnurak", bio:"สวัสดี! นี่คือโปรไฟล์ของฉันบนเว็บฟีด standalone แก้ชื่อ รูป และประวัติได้ที่ปุ่มแก้ไขโปรไฟล์",
+    me:{name:"Maison Anurak", handle:"MaisonAnurak", bio:"",
         hue:210, avatar:null, coverHue:210, coverImg:null, premium:false,
-        following:["techthai","niran_codes","maya_design"], joined:"ธันวาคม 2026",
-        location:"กรุงเทพมหานคร", website:""},
-    posts:[
-      p("s1","techthai","เว็บที่โหลดเร็วชนะเสมอ โดยเฉพาะบนเน็ตมือถือที่สัญญาณแกว่ง ๆ\n\nไฟล์เดียวจบ ไม่มีอะไรให้รอโหลด คือคำตอบที่ยังใช้ได้ผลในปี 2026 #เว็บจริง #เทคโนโลยี", 18*M, null, 4210, 812, 184000, [
-        {handle:"niran_codes", text:"เห็นด้วยสุด ๆ ตัดฟอนต์ฝังกับภาพหนักออก หน้าแรกขึ้นทันทีเลย", ts:now-12*M},
-        {handle:"maya_design", text:"ความเร็วคือส่วนหนึ่งของดีไซน์ ไม่ใช่เรื่องของโปรแกรมเมอร์อย่างเดียว", ts:now-8*M}]),
-      p("s2","kavin_travel","ทะเลหมอกตอนตีห้าครึ่ง ลมเย็น ๆ กับแสงแรกของวัน\n\nคลิปนี้เป็นแอนิเมชันวาดสดในเครื่อง ไม่ต้องโหลดไฟล์วิดีโอเลยสักไบต์ กดเล่น/หยุดได้ที่มุมขวาล่าง #ท่องเที่ยว", 42*M,
-        {type:"canvas", label:"วิดีโอตัวอย่าง • แอนิเมชันในเครื่อง"}, 8930, 1204, 412000, [
-        {handle:"slowlife", text:"ดูแล้วอยากตื่นเช้าไปชงกาแฟดูหมอกเลย", ts:now-30*M}]),
-      p("s3","maya_design","กฎออกแบบฟีดที่ฉันใช้ทุกครั้ง:\n1. ตัวอักษรต้องอ่านง่ายก่อนสวย\n2. ปุ่มต้องกดโดนบนมือถือ\n3. โหลดช้า = ออกแบบพลาด\n\nแค่นี้ผู้ใช้ก็อยู่ต่อแล้ว #ออกแบบ", 1.4*H, null, 3120, 540, 96000, []),
-      p("s4","arthit_space","คืนนี้ดาวพฤหัสบดีสว่างที่สุดในรอบหลายเดือน มองเห็นด้วยตาเปล่าทางทิศตะวันออกหลังพระอาทิตย์ตก\n\nใครมีกล้องส่องทางไกล ลองหาดวงจันทร์บริวาร 4 ดวงเรียงกันดูครับ #อวกาศ", 2.6*H,
-        {type:"art", variant:"space"}, 12400, 2310, 680000, [
-        {handle:"dao_music", text:"เปิดเพลงช้า ๆ แล้วออกไปดูดาว คืนนี้ลงตัวมาก", ts:now-2*H}]),
-      p("s5","ploy_food","ข้าวซอยร้านเล็ก ๆ ในซอยที่ไม่มีป้าย น้ำแกงเข้มข้น เส้นกรอบไม่อมน้ำมัน ให้ 9/10\n\nพิกัดขอเก็บไว้ก่อน เดี๋ยวคนแน่นแล้วอดกิน 😄 #ของอร่อย", 4*H, null, 2210, 318, 74000, []),
-      p("s6","niran_codes","วันนี้ลองเขียนเว็บทั้งแอปในไฟล์ HTML เดียว ไม่พึ่ง CDN เลย\n\nโพสต์ได้ แนบรูปได้ ตั้งเวลาโพสต์ได้ ข้อมูลเก็บในเบราว์เซอร์ เปิดจากไฟล์ตรง ๆ ก็ทำงาน #GitHubPages #เว็บจริง", 6*H, null, 1875, 402, 58000, [
-        {handle:"techthai", text:"แนวทางนี้เหมาะมากสำหรับเว็บส่วนตัวและงานทดลอง", ts:now-5*H}]),
-      p("s7","dao_music","เพลย์ลิสต์คืนวันศุกร์มาแล้ว เพลงช้า ๆ ฟังตอนขับรถกลับบ้าน 🎧\n\nใครมีเพลงอินดี้ไทยที่ชอบ แนะนำกันหน่อย", 9*H,
-        {type:"gifcss", variant:1, label:"MUSIC"}, 964, 121, 31000, []),
-      p("s8","slowlife","กาแฟแก้วแรกของวัน หนังสือเล่มเดิมหน้าเดิม และแสงเช้าที่ไม่เคยเหมือนกันสักวัน\n\nวันธรรมดาก็ดีได้ ถ้าเราไม่รีบเกินไป", 13*H, null, 1540, 203, 42000, [])
-    ],
-    scheduled:[],
-    notifs:[
-      {id:"n1", icon:"💙", text:"เทคไทย และอีก 12 คนถูกใจโพสต์ของคุณ", handle:"techthai", verified:true, type:"like", ts:now-25*M, read:false},
-      {id:"n2", icon:"👤", text:"มายา ดีไซน์ เริ่มติดตามคุณ", handle:"maya_design", verified:true, type:"follow", ts:now-2*H, read:false},
-      {id:"n3", icon:"🔁", text:"นิรันดร์ โค้ด รีโพสต์โพสต์ของคุณ", handle:"niran_codes", verified:false, type:"repost", ts:now-5*H, read:true},
-      {id:"n4", icon:"⭐", text:"ยินดีต้อนรับสู่เว็บฟีด standalone โพสต์แรกของคุณรออยู่", type:"system", ts:now-26*H, read:true}
-    ],
-    convos:[
-      {id:"c1", handle:"maya_design", msgs:[
-        {from:"them", text:"สวัสดี! เห็นกำลังทำเว็บฟีดอยู่ใช่ไหม", ts:now-3*H},
-        {from:"me", text:"ใช่ครับ ทำเป็นไฟล์เดียวเลย โหลดเบามาก", ts:now-3*H+5*M},
-        {from:"them", text:"ดีเลย อย่าลืมเช็กปุ่มบนมือถือให้กดง่าย ๆ นะ", ts:now-2.8*H}]},
-      {id:"c2", handle:"niran_codes", msgs:[
-        {from:"them", text:"ลองตั้งเวลาโพสต์ดูยัง ใช้ได้จริงนะ", ts:now-8*H},
-        {from:"them", text:"ปิดเว็บแล้วเปิดใหม่ ถ้าเลยเวลา มันจะเผยแพร่ให้เอง", ts:now-8*H+2*M}]},
-      {id:"c3", handle:"kavin_travel", msgs:[
-        {from:"me", text:"ภาพทะเลหมอกสวยมากครับ", ts:now-30*H},
-        {from:"them", text:"ขอบคุณครับ ทริปหน้าไปด้วยกันไหม", ts:now-29*H}]}
-    ],
+        following:[], joined:"", location:"", website:""},
+    posts:[], scheduled:[], notifs:[], convos:[],
     grokMsgs:[], recentSearches:[], chatDrafts:{},
     muted:[], blocked:[], reports:[], pinnedPostId:null, savedDraft:null,
     settings:{theme:"black", accent:"blue", fontScale:1, reduceMotion:false, autoplay:true},
-    lists:[
-      {id:"list-tech", name:"เทคโนโลยีและเว็บ", desc:"บัญชีที่โพสต์เรื่องเว็บ เครื่องมือ และดีไซน์", members:["techthai","niran_codes","maya_design"], private:false},
-      {id:"list-life", name:"พักสายตา", desc:"ท่องเที่ยว อาหาร เพลง และชีวิตช้า ๆ", members:["kavin_travel","ploy_food","dao_music","slowlife"], private:false}
-    ],
-    communities:[
-      {id:"com-web", name:"คนทำเว็บไทย", desc:"แลกเปลี่ยนเทคนิคเว็บเบา โหลดเร็ว และงาน standalone", hue:210, members:12839, joined:true},
-      {id:"com-design", name:"ออกแบบให้ใช้จริง", desc:"UI/UX มือถือ ฟีด และประสบการณ์ผู้ใช้", hue:330, members:8420, joined:false},
-      {id:"com-travel", name:"เที่ยวช้า ๆ ทั่วไทย", desc:"ทะเลหมอก เมืองเล็ก และเส้นทางไม่เร่งรีบ", hue:145, members:21300, joined:false}
-    ]
+    lists:[], communities:[]
   };
 }
 
@@ -529,7 +475,7 @@ function sanitizeMedia(m){
   }
   if(type==="art")out.variant=m.variant==="space"?"space":"abstract";
   if(type==="gifcss"){out.variant=Math.min(3,Math.max(0,Math.floor(cleanNum(m.variant,0,3,0))));out.label=cleanStr(m.label,24)||"GIF";}
-  if(type==="canvas")out.label=cleanStr(m.label,80)||"วิดีโอตัวอย่าง";
+  if(type==="canvas")out.label=cleanStr(m.label,80)||"แอนิเมชัน";
   return out;
 }
 function sanitizeMediaList(list,legacy){
@@ -572,7 +518,7 @@ function sanitizeState(input){
     avatar:validDataSrc(me.avatar,"image")?me.avatar:null,
     coverHue:Math.floor(cleanNum(me.coverHue,0,359,210)),
     coverImg:validDataSrc(me.coverImg,"image")?me.coverImg:null,
-    premium:!!me.premium,
+    premium:false,
     following:[],joined:cleanStr(me.joined,40)||seed.me.joined,
     location:cleanStr(me.location,30),website:cleanStr(me.website,100)
   },posts:[],scheduled:[],notifs:[],convos:[],grokMsgs:[],recentSearches:[],chatDrafts:{},
@@ -580,7 +526,7 @@ function sanitizeState(input){
     settings:{theme:"black",accent:"blue",fontScale:1,reduceMotion:false,autoplay:true},
     lists:[],communities:[]};
   asArray(me.following).forEach(function(h){h=cleanHandle(h);if(h&&h!==out.me.handle&&out.me.following.indexOf(h)<0)out.me.following.push(h);});
-  out.posts=asArray(src.posts).filter(isObj).slice(0,2000).map(function(p){
+  out.posts=asArray(src.posts).filter(isObj).filter(function(p){return LEGACY_SEED_POST_IDS.indexOf(p.id)<0;}).slice(0,2000).map(function(p){
     var mediaList=sanitizeMediaList(p.mediaList,p.media);
     return {id:cleanId(p.id),handle:cleanHandle(p.handle)||out.me.handle,text:cleanStr(p.text,4000),ts:cleanTs(p.ts),
       media:mediaList[0]||null,mediaList:mediaList,poll:sanitizePoll(p.poll,false),location:cleanStr(p.location,40),
@@ -605,13 +551,13 @@ function sanitizeState(input){
       quoteId:x.quoteId?cleanId(x.quoteId,""):null,communityId:x.communityId?cleanId(x.communityId,""):null,
       replyTo:["everyone","following","mentioned"].indexOf(x.replyTo)>=0?x.replyTo:"everyone",at:cleanTs(x.at)};
   });uniqueIds(out.scheduled);
-  out.notifs=asArray(src.notifs).filter(isObj).slice(0,500).map(function(n){
+  out.notifs=asArray(src.notifs).filter(isObj).filter(function(n){return LEGACY_SEED_NOTIF_IDS.indexOf(n.id)<0;}).slice(0,500).map(function(n){
     return {id:cleanId(n.id),icon:cleanStr(n.icon,8)||"🔔",
       text:cleanStr(n.text,500).replace(/<[^>]*>/g,""),ts:cleanTs(n.ts),read:!!n.read,
       handle:cleanHandle(n.handle),postId:n.postId?cleanId(n.postId,""):null,
       verified:!!n.verified,type:cleanStr(n.type,30)};
   }).filter(function(n){return n.text.trim();});uniqueIds(out.notifs);
-  out.convos=asArray(src.convos).filter(isObj).slice(0,200).map(function(c){
+  out.convos=asArray(src.convos).filter(isObj).filter(function(c){return LEGACY_SEED_CONVO_IDS.indexOf(c.id)<0&&LEGACY_SEED_HANDLES.indexOf(c.handle)<0;}).slice(0,200).map(function(c){
     return {id:cleanId(c.id),handle:cleanHandle(c.handle),muted:!!c.muted,
       msgs:asArray(c.msgs).filter(isObj).slice(-1000).map(function(m){
         var media=sanitizeMedia(m.media);
@@ -638,19 +584,21 @@ function sanitizeState(input){
   if([0.92,1,1.12,1.25].indexOf(+st.fontScale)>=0)out.settings.fontScale=+st.fontScale;
   out.settings.reduceMotion=!!st.reduceMotion;
   out.settings.autoplay=st.autoplay!==false;
-  out.lists=asArray(src.lists).filter(isObj).slice(0,200).map(function(l){
+  out.lists=asArray(src.lists).filter(isObj).filter(function(l){return LEGACY_SEED_LIST_IDS.indexOf(l.id)<0;}).slice(0,200).map(function(l){
     var members=[];
     asArray(l.members).forEach(function(h){h=cleanHandle(h);if(h&&members.indexOf(h)<0)members.push(h);});
     return {id:cleanId(l.id),name:cleanStr(l.name,25).trim()||"รายการไม่มีชื่อ",desc:cleanStr(l.desc,100),
       members:members,private:!!l.private,pinned:!!l.pinned};
   });uniqueIds(out.lists);
-  out.communities=asArray(src.communities).filter(isObj).slice(0,200).map(function(c){
+  out.communities=asArray(src.communities).filter(isObj).filter(function(c){return LEGACY_SEED_COMMUNITY_IDS.indexOf(c.id)<0;}).slice(0,200).map(function(c){
     return {id:cleanId(c.id),name:cleanStr(c.name,40).trim()||"ชุมชนไม่มีชื่อ",desc:cleanStr(c.desc,160),
       hue:Math.floor(cleanNum(c.hue,0,359,210)),members:Math.floor(cleanNum(c.members,0,1e12,0)),
       joined:!!c.joined,owner:!!c.owner};
   });uniqueIds(out.communities);
-  if(!out.lists.length&&!Array.isArray(src.lists))out.lists=seed.lists;
-  if(!out.communities.length&&!Array.isArray(src.communities))out.communities=seed.communities;
+  out.me.following=out.me.following.filter(function(h){return LEGACY_SEED_HANDLES.indexOf(h)<0;});
+  out.muted=out.muted.filter(function(h){return LEGACY_SEED_HANDLES.indexOf(h)<0;});
+  out.blocked=out.blocked.filter(function(h){return LEGACY_SEED_HANDLES.indexOf(h)<0;});
+  out.lists.forEach(function(l){l.members=l.members.filter(function(h){return LEGACY_SEED_HANDLES.indexOf(h)<0;});});
   return out;
 }
 function backupRaw(raw,reason){
@@ -670,11 +618,11 @@ function loadState(){
         return clean;
       }
       backupRaw(raw,"unsupported-or-invalid-state");
-      setTimeout(function(){toast("ข้อมูลเดิมมีรูปแบบไม่รองรับ จึงสำรองไว้และเริ่มจากข้อมูลตัวอย่าง",true);},700);
+      setTimeout(function(){toast("ข้อมูลเดิมมีรูปแบบไม่รองรับ จึงสำรองไว้และเริ่มจากหน้าว่าง",true);},700);
     }
   }catch(e){
     try{backupRaw(localStorage.getItem(LS_KEY),"corrupt-json");}catch(_e){}
-    setTimeout(function(){toast("อ่านข้อมูลเดิมไม่สำเร็จ จึงสำรองข้อมูลดิบไว้และเริ่มจากข้อมูลตัวอย่าง",true);},700);
+    setTimeout(function(){toast("อ่านข้อมูลเดิมไม่สำเร็จ จึงสำรองข้อมูลดิบไว้และเริ่มจากหน้าว่าง",true);},700);
   }
   var seed=sanitizeState(seedState());
   try{lastPersistedJSON=JSON.stringify(seed);localStorage.setItem(LS_KEY,lastPersistedJSON);}catch(e){}
@@ -786,16 +734,22 @@ function resolveHandle(handle){
   for(var i=0;i<keys.length;i++)if(keys[i].toLowerCase()===lower)return keys[i];
   return handle;
 }
+function isPremiumActive(){
+  var e=typeof cloud!=="undefined"?cloud.premiumEntitlement:null;
+  return !!(typeof cloud!=="undefined"&&cloud.user&&e&&
+    ["active","trialing","past_due","canceled"].indexOf(e.status)>=0&&
+    e.valid_until&&Date.parse(e.valid_until)>Date.now());
+}
 function getUser(handle){
   handle=resolveHandle(handle);
   if(handle===state.me.handle||handle==="me"){
     return {name:state.me.name,handle:state.me.handle,hue:state.me.hue,avatar:state.me.avatar,
-      verified:state.me.premium,bio:state.me.bio,followers:128,mine:true,location:state.me.location,website:state.me.website};
+      verified:isPremiumActive(),bio:state.me.bio,followers:(typeof cloud!=="undefined"&&cloud.followerHandles?cloud.followerHandles.length:0),mine:true,location:state.me.location,website:state.me.website};
   }
   return USERS[handle]||{name:handle||"ไม่ทราบบัญชี",handle:handle||"",hue:210,followers:0,bio:"",unknown:true};
 }
 function isFollowing(handle){return state.me.following.indexOf(handle)>=0;}
-function charLimit(){return state.me.premium?2000:280;}
+function charLimit(){return isPremiumActive()?2000:280;}
 
 
 function ic(name){
@@ -923,9 +877,9 @@ function mediaHTML(m, inPreview){
   else if(m.type==="gifcss")
     inner='<div class="gifcss v'+(m.variant||0)+'" role="img" aria-label="'+esc(m.alt||("GIF ภาพเคลื่อนไหว "+(m.label||"")))+'"><span class="big">'+esc(m.label||"GIF")+'</span><span class="media-tag">GIF</span></div>';
   else if(m.type==="canvas")
-    inner='<div class="media-wrap"><canvas class="anim-canvas" width="800" height="450" aria-label="'+esc(m.alt||"วิดีโอตัวอย่างแอนิเมชันทะเลหมอก")+'"></canvas>'
-      +'<span class="media-tag">'+esc(m.label||"วิดีโอตัวอย่าง")+'</span>'
-      +'<button class="canvas-play" data-act="canvas-toggle" aria-label="เล่นหรือหยุดวิดีโอตัวอย่าง">❚❚</button></div>';
+    inner='<div class="media-wrap"><canvas class="anim-canvas" width="800" height="450" aria-label="'+esc(m.alt||"แอนิเมชันทะเลหมอก")+'"></canvas>'
+      +'<span class="media-tag">'+esc(m.label||"แอนิเมชัน")+'</span>'
+      +'<button class="canvas-play" data-act="canvas-toggle" aria-label="เล่นหรือหยุดแอนิเมชัน">❚❚</button></div>';
   if(open&&m.type!=="canvas")
     var token='m'+(++mediaSeq);mediaRegistry[token]=m;if(mediaSeq>300){mediaRegistry={};mediaRegistry[token]=m;}
     return '<button class="media-open" data-act="media-open" data-token="'+token+'" aria-label="เปิดสื่อแบบเต็มจอ">'+inner+'</button>';
@@ -1090,10 +1044,10 @@ var NAV = [
   {view:"explore", label:"สำรวจ", icon:"search"},
   {view:"notifs", label:"การแจ้งเตือน", icon:"bell"},
   {view:"messages", label:"ข้อความ", icon:"mail"},
-  {view:"grok", label:"Grok (จำลอง)", icon:"bolt"},
+  {view:"grok", label:"ผู้ช่วย AI", icon:"bolt"},
   {view:"bookmarks", label:"บุ๊กมาร์ก", icon:"bookmark"},
   {view:"communities", label:"ชุมชน", icon:"people"},
-  {view:"premium", label:"Premium (จำลอง)", icon:"star"},
+  {view:"premium", label:"Premium", icon:"star"},
   {view:"profile", label:"โปรไฟล์", icon:"user"}
 ];
 function unreadCount(){ return state.notifs.filter(function(n){return !n.read;}).length; }
@@ -1143,14 +1097,20 @@ function renderNav(){
   fab.setAttribute("aria-label",state.savedDraft?"เขียนโพสต์ต่อจากฉบับร่าง":"เขียนโพสต์ใหม่");
 }
 
-var TRENDS=[
-  {cat:"เทคโนโลยี • กำลังมาแรง", name:"#เว็บจริง", cnt:"12.4K โพสต์"},
-  {cat:"โปรแกรมมิ่ง • กำลังมาแรง", name:"#GitHubPages", cnt:"8,210 โพสต์"},
-  {cat:"ออกแบบ • กำลังมาแรง", name:"#ออกแบบ", cnt:"5,940 โพสต์"},
-  {cat:"อวกาศ • กำลังมาแรง", name:"#อวกาศ", cnt:"21.7K โพสต์"},
-  {cat:"อาหารและเครื่องดื่ม", name:"กาแฟ", cnt:"3,105 โพสต์"},
-  {cat:"ท่องเที่ยว", name:"ทะเลหมอก", cnt:"2,480 โพสต์"}
-];
+function trendData(){
+  var counts={};
+  visiblePosts().forEach(function(p){
+    var seen={};
+    String(p.text||"").replace(/#[\p{L}\p{N}_]+/gu,function(tag){
+      var key=tag.toLowerCase();
+      if(!seen[key]){seen[key]=1;counts[tag]=(counts[tag]||0)+1;}
+      return tag;
+    });
+  });
+  return Object.keys(counts).map(function(name){
+    return {cat:"กำลังมาแรง",name:name,cnt:fmtNum(counts[name])+" โพสต์",count:counts[name]};
+  }).sort(function(a,b){return b.count-a.count||a.name.localeCompare(b.name,"th");}).slice(0,8);
+}
 function followBtn(handle){
   if(handle===state.me.handle) return "";
   return isFollowing(handle)
@@ -1164,20 +1124,28 @@ function whoRow(handle){
     +'<div class="hd">@'+esc(u.handle)+'</div></div>'+followBtn(handle)+'</div>';
 }
 function renderRight(){
-  var suggest=["kavin_travel","arthit_space","ploy_food","dao_music","slowlife"]
-    .filter(function(h){ return !isFollowing(h); }).slice(0,3);
-  if(suggest.length<3) suggest=suggest.concat(["kavin_travel","arthit_space"].filter(function(h){return suggest.indexOf(h)<0;})).slice(0,3);
+  var suggest=Object.keys(USERS).filter(function(h){
+    return h!==state.me.handle&&!isFollowing(h)&&state.blocked.indexOf(h)<0;
+  }).slice(0,3);
+  var trends=trendData();
   var html='<div class="searchbox">'+ic("search")
     +'<input id="railSearch" type="search" placeholder="ค้นหา" value="'+esc(ui.view==="explore"?ui.query:"")+'" aria-label="ค้นหาโพสต์และผู้ใช้">'
     +(ui.view==="explore"&&ui.query?'<button class="clear-search" data-act="search-clear" aria-label="ล้างคำค้น">✕</button>':"")+'</div>';
   html+='<section class="rail-card"><h2>มีอะไรเกิดขึ้นบ้าง</h2>';
-  TRENDS.forEach(function(t){
-    html+='<button class="trend" data-act="trend" data-q="'+esc(t.name)+'"><div class="cat">'+esc(t.cat)+'</div>'
-      +'<div class="name">'+esc(t.name)+'</div><div class="cnt">'+esc(t.cnt)+'</div></button>';
-  });
+  if(trends.length){
+    trends.slice(0,5).forEach(function(t){
+      html+='<button class="trend" data-act="trend" data-q="'+esc(t.name)+'"><div class="cat">'+esc(t.cat)+'</div>'
+        +'<div class="name">'+esc(t.name)+'</div><div class="cnt">'+esc(t.cnt)+'</div></button>';
+    });
+  }else{
+    html+='<div class="section-pad" style="color:var(--dim)">ยังไม่มีแฮชแท็กในโพสต์ โพสต์แรกของคุณอาจเริ่มเทรนด์ได้</div>';
+  }
   html+='</section>';
-  html+='<section class="rail-card"><h2>แนะนำให้ติดตาม</h2>'+suggest.map(whoRow).join("")+'</section>';
-  html+='<div class="rail-foot"><div class="rail-links"><button data-act="about">เกี่ยวกับ</button><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="download">ดาวน์โหลดไฟล์เว็บ</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>เว็บฟีด standalone ไฟล์เดียว<br>'+cloudStatusText()+'<br>บัญชีและเทรนด์ตัวอย่างเป็นข้อมูลสมมติ ไม่ใช่บุคคลหรือสถิติจริง<br>Grok และ Premium เป็นโหมดจำลอง<br>'+(navigator.onLine?'สถานะเครือข่าย: ออนไลน์':'สถานะเครือข่าย: ออฟไลน์ (เว็บในเครื่องยังใช้ได้)')+'</div>';
+  html+='<section class="rail-card"><h2>แนะนำให้ติดตาม</h2>'
+    +(suggest.length?suggest.map(whoRow).join(""):'<div class="section-pad" style="color:var(--dim)">ยังไม่มีบัญชีอื่นให้แนะนำ</div>')
+    +'</section>';
+  html+='<div class="rail-foot"><div class="rail-links"><button data-act="about">เกี่ยวกับ</button><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>'
+    +esc(cloudStatusText())+'<br>'+(navigator.onLine?'ออนไลน์':'ออฟไลน์')+'</div>';
   document.getElementById("rightRail").innerHTML=html;
 }
 
@@ -1197,7 +1165,7 @@ function canSubmitDraft(){
 }
 function quoteHTML(postId, compact){
   var q=findPost(postId);
-  if(!q) return '<div class="quote-box" aria-label="โพสต์ที่อ้างอิงไม่พร้อมใช้งาน"><span style="color:var(--dim)">โพสต์ที่อ้างอิงถูกลบหรือไม่มีอยู่ในเครื่องนี้แล้ว</span></div>';
+  if(!q) return '<div class="quote-box" aria-label="โพสต์ที่อ้างอิงไม่พร้อมใช้งาน"><span style="color:var(--dim)">โพสต์ที่อ้างอิงถูกลบหรือไม่พร้อมใช้งานแล้ว</span></div>';
   var u=getUser(q.handle);
   return '<div class="quote-box" data-act="open-post" data-id="'+esc(q.id)+'">'
     +'<div class="quote-head">'+avatarHTML(u,24)+'<span class="nm">'+esc(u.name)+'</span>'+(u.verified?verifiedBadge():"")
@@ -1399,7 +1367,7 @@ function viewExplore(){
   h+='<div class="searchbox search-big" style="position:static">'+ic("search")
     +'<input id="exploreSearch" type="search" placeholder="ค้นหาโพสต์ ชื่อ หรือ @ผู้ใช้" value="'+esc(ui.query)+'" aria-label="ค้นหา" autocomplete="off">'
     +(ui.query?'<button class="clear-search" data-act="search-clear" aria-label="ล้างคำค้น">✕</button>':"")+'</div>';
-  var etabs=[["foryou","สำหรับคุณ"],["trending","กำลังมาแรง"],["news","ข่าว"],["sports","กีฬา"],["entertainment","บันเทิง"]];
+  var etabs=[["foryou","สำหรับคุณ"],["trending","กำลังมาแรง"],["people","ผู้ใช้"],["media","สื่อ"]];
   h+='<div class="tabs" role="tablist" aria-label="หมวดสำรวจ" style="border-bottom:1px solid var(--border);overflow-x:auto">'+etabs.map(function(t){
     return '<button class="tab'+(ui.exploreTab===t[0]?" on":"")+'" data-act="explore-tab" data-tab="'+t[0]+'" role="tab" aria-selected="'+(ui.exploreTab===t[0])+'" tabindex="'+(ui.exploreTab===t[0]?"0":"-1")+'" style="min-width:104px">'+t[1]+'</button>';
   }).join("")+'</div>';
@@ -1408,19 +1376,21 @@ function viewExplore(){
       h+='<section><div style="display:flex;align-items:center;justify-content:space-between;margin:14px 16px 4px"><h2 style="font-size:20px;margin:0">ค้นหาล่าสุด</h2><button class="btn-ghost" data-act="recent-clear">ล้างทั้งหมด</button></div><div class="chips">'
         +state.recentSearches.map(function(r){return '<button class="chip" data-act="recent-search" data-q="'+esc(r)+'">'+esc(r)+'</button>';}).join("")+'</div></section>';
     }
-    var catMap={trending:null,news:"เทคโนโลยี",sports:"กีฬา",entertainment:"บันเทิง",foryou:null};
-    var trendList=TRENDS.filter(function(t){return !catMap[ui.exploreTab]||t.cat.indexOf(catMap[ui.exploreTab])>=0;});
-    if(ui.exploreTab==="sports") trendList=[{cat:"กีฬา • ตัวอย่าง",name:"ฟุตบอลไทย",cnt:"ข้อมูลตัวอย่าง"},{cat:"กีฬา • ตัวอย่าง",name:"วิ่งเช้า",cnt:"ข้อมูลตัวอย่าง"}];
-    if(ui.exploreTab==="entertainment") trendList=[{cat:"บันเทิง • ตัวอย่าง",name:"เพลงอินดี้",cnt:"ข้อมูลตัวอย่าง"},{cat:"บันเทิง • ตัวอย่าง",name:"กาแฟ",cnt:"ข้อมูลตัวอย่าง"}];
-    h+='<section><h2 style="font-size:20px;margin:8px 16px">เทรนด์ตัวอย่างในเครื่อง</h2>';
-    trendList.forEach(function(t){
-      h+='<button class="trend" data-act="trend" data-q="'+esc(t.name)+'"><div class="cat">'+esc(t.cat)+'</div>'
-        +'<div class="name">'+esc(t.name)+'</div><div class="cnt">'+esc(t.cnt)+'</div></button>';
-    });
-    h+='</section><h2 style="font-size:20px;margin:18px 16px 4px">แนะนำให้ติดตาม</h2>';
-    h+=Object.keys(USERS).filter(function(handle){return state.blocked.indexOf(handle)<0;}).slice(0,5).map(whoRow).join("");
-    h+='<h2 style="font-size:20px;margin:18px 16px 4px">โพสต์ยอดนิยม</h2>';
-    h+=feedList(visiblePosts().slice().sort(function(a,b){return b.likes-a.likes;}).slice(0,5),"ยังไม่มีโพสต์","");
+    var trends=trendData();
+    h+='<section><h2 style="font-size:20px;margin:14px 16px 4px">กำลังมาแรง</h2>';
+    if(trends.length){
+      trends.forEach(function(t){
+        h+='<button class="trend" data-act="trend" data-q="'+esc(t.name)+'"><div class="cat">'+esc(t.cat)+'</div><div class="name">'+esc(t.name)+'</div><div class="cnt">'+esc(t.cnt)+'</div></button>';
+      });
+    }else h+='<div class="empty"><h2>ยังไม่มีเทรนด์</h2><p>เมื่อมีโพสต์ที่ใช้แฮชแท็ก เทรนด์จริงจะแสดงที่นี่</p></div>';
+    h+='</section>';
+    var people=Object.keys(USERS).filter(function(handle){return handle!==state.me.handle&&state.blocked.indexOf(handle)<0;}).slice(0,5);
+    h+='<h2 style="font-size:20px;margin:18px 16px 4px">แนะนำให้ติดตาม</h2>';
+    h+=people.length?people.map(whoRow).join(""):'<div class="empty"><h2>ยังไม่มีบัญชีอื่น</h2><p>เมื่อมีผู้ใช้สมัครเพิ่ม บัญชีจริงจะแสดงที่นี่</p></div>';
+    var popular=visiblePosts().slice().sort(function(a,b){return (b.likes+b.reposts*2)-(a.likes+a.reposts*2);}).slice(0,5);
+    if(ui.exploreTab==="media")popular=visiblePosts().filter(function(post){return post.mediaList&&post.mediaList.length;}).slice(0,10);
+    h+='<h2 style="font-size:20px;margin:18px 16px 4px">'+(ui.exploreTab==="media"?"สื่อล่าสุด":"โพสต์ยอดนิยม")+'</h2>';
+    h+=feedList(popular,"ยังไม่มีโพสต์","เขียนโพสต์แรกของคุณจากหน้าแรกได้เลย");
     return h;
   }
   var allHandles=Object.keys(USERS).concat([state.me.handle]);
@@ -1440,7 +1410,7 @@ function viewExplore(){
   if(users.length&&activeFilter!=="media")h+='<h2 style="font-size:19px;margin:10px 16px 2px">ผู้ใช้</h2>'+users.map(whoRow).join("");
   if(activeFilter!=="people"){
     h+='<h2 style="font-size:19px;margin:14px 16px 2px">โพสต์</h2>';
-    h+=feedList(posts,"ไม่พบผลลัพธ์สำหรับ “"+ui.query+"”","ลองค้นด้วยคำอื่น ตรวจการสะกด หรือล้างคำค้นเพื่อดูเทรนด์ตัวอย่าง");
+    h+=feedList(posts,"ไม่พบผลลัพธ์สำหรับ “"+ui.query+"”","ลองค้นด้วยคำอื่น ตรวจการสะกด หรือล้างคำค้นเพื่อกลับไปสำรวจ");
   }else if(!users.length){
     h+='<div class="empty"><h2>ไม่พบผู้ใช้</h2><p>ลองค้นด้วยชื่อหรือ @ผู้ใช้แบบอื่น</p></div>';
   }
@@ -1480,7 +1450,7 @@ function viewMessages(){
   }).slice().sort(function(a,b){
     var at=a.msgs.length?a.msgs[a.msgs.length-1].ts:0,bt=b.msgs.length?b.msgs[b.msgs.length-1].ts:0;return bt-at;
   });
-  if(!convos.length)h+='<div class="empty"><h2>'+(mq?"ไม่พบข้อความ":"ยังไม่มีบทสนทนา")+'</h2><p>'+(mq?"ลองค้นด้วยชื่อผู้ใช้หรือคำในบทสนทนา":"เริ่มบทสนทนากับบัญชีตัวอย่างได้จากปุ่มข้อความใหม่")+'</p></div>';
+  if(!convos.length)h+='<div class="empty"><h2>'+(mq?"ไม่พบข้อความ":"ยังไม่มีบทสนทนา")+'</h2><p>'+(mq?"ลองค้นด้วยชื่อผู้ใช้หรือคำในบทสนทนา":"เริ่มบทสนทนากับผู้ใช้จริงได้จากปุ่มข้อความใหม่")+'</p></div>';
   h+=convos.map(function(c){
     var u=getUser(c.handle),last=c.msgs[c.msgs.length-1];
     var unread=c.msgs.filter(function(m){return m.from==="them"&&m.read===false;}).length;
@@ -1491,7 +1461,6 @@ function viewMessages(){
       +(unread?'<span class="badge" style="background:var(--blue);color:#fff;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:800">'+unread+'</span>':"")
       +'</button>';
   }).join("");
-  h+='<div class="section-pad" style="color:var(--dim);font-size:14px">บัญชีตัวอย่างเป็นบัญชีสมมติ ข้อความตอบกลับอัตโนมัติเป็นเพียงการจำลองในเครื่อง</div>';
   return h;
 }
 
@@ -1505,7 +1474,7 @@ function viewChat(){
     +'<button class="iconbtn" data-act="chat-menu" data-id="'+esc(c.id)+'" aria-label="ตัวเลือกบทสนทนา">'+ic("dots")+'</button></div></div>';
   if(blocked)h+='<div class="sim-banner"><b>คุณบล็อก @'+esc(c.handle)+' อยู่</b><br>ส่งข้อความไม่ได้จนกว่าจะเลิกบล็อก <button class="btn-ghost" data-act="unblock" data-handle="'+esc(c.handle)+'">เลิกบล็อก</button></div>';
   h+='<div class="chat-log" id="chatLog" aria-label="ประวัติข้อความ">';
-  if(!c.msgs.length)h+='<div class="empty"><h2>เริ่มบทสนทนา</h2><p>ข้อความนี้อยู่เฉพาะในเบราว์เซอร์เครื่องนี้ และบัญชีปลายทางเป็นบัญชีตัวอย่าง</p></div>';
+  if(!c.msgs.length)h+='<div class="empty"><h2>เริ่มบทสนทนา</h2><p>ส่งข้อความแรกของคุณได้เลย</p></div>';
   c.msgs.forEach(function(m){
     h+='<div class="bubble-wrap '+m.from+'"><div class="bubble '+m.from+'">'
       +(m.media?mediaHTML(m.media):"")
@@ -1544,7 +1513,7 @@ function viewBookmarks(){
 
 function viewScheduled(){
   var h=topbar("โพสต์ที่ตั้งเวลา", state.scheduled.length?state.scheduled.length+" รายการในคิว":"ยังไม่มีรายการในคิว");
-  h+='<div class="sim-banner">'+(cloud.user?'เมื่อเข้าสู่ระบบ คิวนี้ sync ไป Supabase และ <b>server cron ทุก 1 นาที</b> จะเผยแพร่ให้แม้ปิดเว็บอยู่ หน้าเว็บจะไม่เผยแพร่ซ้ำเอง':'โหมดในเครื่อง: โพสต์จะเผยแพร่เมื่อเปิดเว็บอยู่ หรือเมื่อเปิดเว็บครั้งถัดไปหลังเวลาที่ตั้งไว้ เข้าสู่ระบบเพื่อใช้ server cron')+' เวลาแสดงตามเขตเวลาของเครื่องนี้</div>';
+  h+='<div class="sim-banner">'+(cloud.user?'โพสต์ตั้งเวลาจะเผยแพร่จากเซิร์ฟเวอร์แม้ปิดเว็บอยู่':'เข้าสู่ระบบเพื่อให้โพสต์ตั้งเวลาเผยแพร่แม้ปิดเว็บอยู่')+' เวลาแสดงตามเขตเวลาของเครื่องนี้</div>';
   if(!state.scheduled.length)
     return h+'<div class="empty"><h2>คิวยังว่าง</h2><p>เขียนโพสต์แล้วแตะไอคอนนาฬิกาในช่องเขียนโพสต์ เพื่อเลือกวันและเวลาเผยแพร่</p>'
       +'<button class="btn-blue" data-act="nav" data-view="home">ไปเขียนโพสต์</button></div>';
@@ -1592,8 +1561,8 @@ function viewProfile(){
     +((mine?state.me.location:u.location)?'<span>📍 '+esc(mine?state.me.location:u.location)+'</span>':"")
     +((mine?state.me.website:u.website)?(safeWebsite(mine?state.me.website:u.website)?'<span>🔗 <a href="'+esc(safeWebsite(mine?state.me.website:u.website))+'" target="_blank" rel="noopener noreferrer">'+esc(mine?state.me.website:u.website)+'</a></span>':'<span>🔗 '+esc(mine?state.me.website:u.website)+'</span>'):"")
     +(mine?'<span>📅 เข้าร่วมเมื่อ '+esc(state.me.joined)+'</span>':"")
-    +(mine&&state.me.premium?'<span style="color:var(--gold)">⭐ Premium (จำลอง)</span>':"")+'</div>'
-    +'<div class="counts"><button data-act="connections" data-kind="following" data-handle="'+esc(handle)+'" style="padding:0;min-height:0"><b>'+fmtNum(mine?state.me.following.length:Math.floor(u.followers/37))+'</b> <span style="color:var(--dim)">กำลังติดตาม</span></button>'
+    +(mine&&isPremiumActive()?'<span style="color:var(--gold)">⭐ Premium</span>':"")+'</div>'
+    +'<div class="counts"><button data-act="connections" data-kind="following" data-handle="'+esc(handle)+'" style="padding:0;min-height:0"><b>'+fmtNum(mine?state.me.following.length:((cloud.followingByHandle&&cloud.followingByHandle[handle])||0))+'</b> <span style="color:var(--dim)">กำลังติดตาม</span></button>'
     +'<button data-act="connections" data-kind="followers" data-handle="'+esc(handle)+'" style="padding:0;min-height:0"><b>'+fmtNum(u.followers+(mine?0:(isFollowing(handle)?1:0)))+'</b> <span style="color:var(--dim)">ผู้ติดตาม</span></button></div></div>';
   if(!mine&&state.blocked.indexOf(handle)>=0)
     h+='<div class="sim-banner"><b>คุณบล็อก @'+esc(handle)+' อยู่</b><br>โพสต์ของบัญชีนี้ถูกซ่อนจากฟีดของคุณ <button class="btn-ghost" data-act="unblock" data-handle="'+esc(handle)+'" style="margin-left:8px">เลิกบล็อก</button></div>';
@@ -1652,16 +1621,16 @@ function viewPostDetail(){
 
 function viewGrok(){
   var aiReady=cloud.providerStatus.ai==="configured";
-  var h=topbar("Grok",aiReady?"AI provider เชื่อมแล้ว":"ผู้ช่วยในเครื่อง / รอเชื่อม AI provider");
-  h+='<div class="sim-banner">'+(aiReady?'<b>AI provider เชื่อมแล้ว:</b> คำตอบมาจาก Edge Function ที่ผู้ดูแลตั้งค่าไว้ แต่ยังไม่ใช่ Grok/X อย่างเป็นทางการ':'<b>ยังไม่ใช่ Grok จริง:</b> ตอนนี้เป็นผู้ช่วยในเครื่องที่ตอบจากโพสต์ในฟีดนี้เท่านั้น จุดเชื่อม AI provider เตรียมไว้ใน Supabase Edge Function แล้ว ต้องใส่ AI secrets ก่อนจึงจะเรียก AI ภายนอกได้')+'</div>';
-  h+='<div class="section-pad" style="padding-bottom:0"><button class="btn-ghost" data-act="ai-provider-check">ตรวจสถานะ AI provider</button></div>';
+  var h=topbar("ผู้ช่วย AI",aiReady?"AI เชื่อมแล้ว":"รอเชื่อม AI");
+  h+='<div class="sim-banner">'+(aiReady?'<b>AI เชื่อมแล้ว:</b> คำตอบมาจากผู้ให้บริการ AI ที่ผู้ดูแลตั้งค่าไว้':'<b>AI ภายนอกยังไม่เชื่อม:</b> ตอนนี้ผู้ช่วยตอบจากโพสต์ในฟีดนี้เท่านั้น ผู้ดูแลต้องตั้งค่า AI ก่อนจึงจะใช้โมเดลภายนอกได้')+'</div>';
+  h+='<div class="section-pad" style="padding-bottom:0"><button class="btn-ghost" data-act="ai-provider-check">ตรวจสถานะ AI</button></div>';
   h+='<div class="chips">'
     +["สรุปฟีดวันนี้ให้หน่อย","มีเทรนด์อะไรบ้าง","โพสต์ไหนได้รับความนิยมสุด","ค้นหาเรื่องเว็บจริง"].map(function(q){
       return '<button class="chip" data-act="grok-ask" data-q="'+esc(q)+'">'+esc(q)+'</button>';
     }).join("")+(state.grokMsgs.length?'<button class="chip" data-act="grok-clear">ล้างประวัติ</button>':"")+'</div>';
   h+='<div class="chat-log" style="min-height:34dvh" id="grokLog">';
   if(!state.grokMsgs.length)
-    h+='<div class="bubble them">สวัสดีครับ ผมคือ Grok จำลอง ถามผมเกี่ยวกับโพสต์และเทรนด์ในฟีดนี้ได้เลย</div>';
+    h+='<div class="bubble them">สวัสดีครับ ถามเกี่ยวกับโพสต์และเทรนด์ในฟีดนี้ได้เลย</div>';
   state.grokMsgs.forEach(function(m){
     h+='<div class="bubble '+(m.from==="me"?"me":"them")+'">'+esc(m.text)+(m.ts?'<span class="tm">'+esc(fmtDateTime(m.ts))+'</span>':"")+'</div>';
   });
@@ -1671,25 +1640,73 @@ function viewGrok(){
   return h;
 }
 
+function premiumPriceText(plan){
+  var price=cloud.stripeStatus&&cloud.stripeStatus.prices?cloud.stripeStatus.prices[plan]:null;
+  var amount=price&&price.amount?price.amount:9900;
+  return "฿"+(amount/100).toLocaleString("th-TH",{minimumFractionDigits:amount%100?2:0,maximumFractionDigits:2});
+}
+function manualPremiumPriceText(){
+  var amount=cloud.premiumStatus&&cloud.premiumStatus.priceSatang?cloud.premiumStatus.priceSatang:9900;
+  return "฿"+(amount/100).toLocaleString("th-TH",{minimumFractionDigits:amount%100?2:0,maximumFractionDigits:2});
+}
+function premiumSourceText(source){
+  return {
+    stripe_subscription:"รายเดือนผ่านบัตร",
+    stripe_promptpay:"PromptPay ผ่าน Stripe 30 วัน ไม่ต่ออายุอัตโนมัติ",
+    truemoney_gift:"TrueMoney ซองอั่งเปา 30 วัน ไม่ต่ออายุอัตโนมัติ",
+    bank_slip:"โอน PromptPay/ธนาคารและตรวจสลิป 30 วัน ไม่ต่ออายุอัตโนมัติ",
+    admin:"เปิดให้โดยผู้ดูแล"
+  }[source]||"Premium";
+}
 function viewPremium(){
-  var payReady=cloud.providerStatus.premium==="configured";
-  var h=topbar("Premium",payReady?"รอเปิด checkout ของ provider":"โหมดจำลอง / รอเชื่อม payment provider");
-  h+='<div class="sim-banner"><b>'+(payReady?'พบ payment provider config แต่ checkout ยังไม่เปิดใช้':'ยังไม่เชื่อม payment provider')+':</b> ไม่มีการตัดเงินจริง ไม่ต้องใส่บัตร Premium ด้านล่างเป็นโหมดจำลองในเครื่องเท่านั้น</div>'
-    +'<div class="section-pad"><button class="btn-ghost" data-act="premium-provider-check">ตรวจสถานะ payment provider</button></div>';
-  if(state.me.premium){
-    h+='<div class="section-pad"><h2 style="margin-top:0">คุณใช้ Premium จำลองอยู่ ⭐</h2>'
-      +'<p style="color:var(--dim)">เครื่องหมายยืนยันแสดงข้างชื่อของคุณ และเขียนโพสต์ได้สูงสุด 2,000 ตัวอักษร</p>'
-      +'<button class="btn-ghost" data-act="premium-off">ปิด Premium จำลอง</button></div>';
+  var active=isPremiumActive();
+  var ent=cloud.premiumEntitlement||{};
+  var receiver=(cloud.premiumStatus&&cloud.premiumStatus.receiverPhone)||"0969732390";
+  var stripeReady=cloud.stripeStatus&&cloud.stripeStatus.configured;
+  var h=topbar("Premium",active?"ใช้งานอยู่":"99 บาท / 30 วัน");
+  if(!cloud.user){
+    h+='<div class="empty"><h2>เข้าสู่ระบบเพื่อสมัคร Premium</h2><p>Premium ผูกกับบัญชีของคุณและ sync ข้ามเครื่อง</p>'
+      +'<button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button></div>';
+  }else if(active){
+    h+='<div class="section-pad"><h2 style="margin-top:0">Premium ใช้งานอยู่ ⭐</h2>'
+      +'<p style="color:var(--dim)">ใช้ได้ถึง '+esc(fmtDateTime(Date.parse(ent.valid_until)))
+      +' · '+esc(premiumSourceText(ent.source))
+      +(ent.cancel_at_period_end?" · ยกเลิกแล้ว ใช้ได้จนถึงวันหมดอายุ":"")+'</p>'
+      +'<p style="color:var(--dim)">เครื่องหมายยืนยันแสดงข้างชื่อ และเขียนโพสต์ได้สูงสุด 2,000 ตัวอักษร จ่ายเพิ่มเพื่อขยายเวลาอีก 30 วันได้ด้านล่าง</p>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      +(ent.source==="stripe_subscription"?'<button class="btn-blue" data-act="premium-portal" '+(cloud.premiumBusy?"disabled":"")+'>จัดการการชำระเงิน</button>'
+        +(ent.cancel_at_period_end?"":'<button class="btn-ghost" data-act="premium-cancel" '+(cloud.premiumBusy?"disabled":"")+'>ยกเลิกการต่ออายุ</button>'):"")
+      +'<button class="btn-ghost" data-act="premium-refresh">ตรวจสถานะล่าสุด</button></div></div>';
+  }
+  h+='<div class="plan hot"><h3>Premium 30 วัน</h3><div class="price">'+esc(manualPremiumPriceText())+' <small>/ 30 วัน</small></div>'
+    +'<ul><li>เครื่องหมายยืนยันข้างชื่อ</li><li>เขียนโพสต์ยาวสูงสุด 2,000 ตัวอักษร</li><li>จ่ายครั้งเดียว ไม่ตัดเงินอัตโนมัติ</li></ul></div>';
+  if(cloud.user){
+    h+='<div class="plan"><h3>1. TrueMoney ซองอั่งเปา</h3>'
+      +'<p style="color:var(--dim)">สร้างซองอั่งเปามูลค่าอย่างน้อย '+esc(manualPremiumPriceText())+' แล้ววางลิงก์ซองที่นี่ ระบบจะรับซองเข้าเบอร์ <b>'+esc(receiver)+'</b> และเปิด Premium 30 วันเมื่อยอดถึงราคา</p>'
+      +'<div class="field"><label for="premiumGiftLink">ลิงก์ซองอั่งเปา TrueMoney</label>'
+      +'<input id="premiumGiftLink" type="url" inputmode="url" autocomplete="off" placeholder="https://gift.truemoney.com/campaign/?v=..."></div>'
+      +'<p style="color:var(--dim)">โปรดตรวจมูลค่าก่อนส่ง หากซองต่ำกว่า '+esc(manualPremiumPriceText())+' เงินจะถูกใช้แล้วแต่ยังเปิด Premium ไม่ได้ และซองเดิมใช้ซ้ำไม่ได้</p>'
+      +'<button class="btn-blue" data-act="premium-truemoney" '+(cloud.premiumBusy?"disabled":"")+'>'+(cloud.premiumBusy?"กำลังตรวจ…":"รับซองและเปิด Premium")+'</button></div>';
+    h+='<div class="plan"><h3>2. โอน PromptPay / ธนาคาร แล้วตรวจสลิป</h3>'
+      +'<p style="color:var(--dim)">โอนอย่างน้อย '+esc(manualPremiumPriceText())+' ไป PromptPay เบอร์ <b>'+esc(receiver)+'</b> แล้วอัปโหลดสลิป JPG, PNG หรือ WEBP ไม่เกิน 5MB สลิปต้องไม่เกิน 1 เดือนและยังไม่เคยใช้</p>'
+      +'<div class="field"><label for="premiumSlipFile">รูปสลิปโอนเงิน</label>'
+      +'<input id="premiumSlipFile" type="file" accept="image/jpeg,image/png,image/webp"></div>'
+      +'<p style="color:var(--dim)"><b>คำเตือนความเป็นส่วนตัว:</b> รูปสลิป ชื่อ และ IP อาจถูกเก็บหรือส่งให้ผู้ดูแลร้านโดยผู้ให้บริการตรวจสลิป อัปโหลดเฉพาะสลิปที่ต้องการใช้ยืนยันการจ่ายนี้</p>'
+      +'<button class="btn-blue" data-act="premium-slip" '+(cloud.premiumBusy?"disabled":"")+'>'+(cloud.premiumBusy?"กำลังตรวจ…":"ตรวจสลิปและเปิด Premium")+'</button></div>';
+    if(stripeReady){
+      h+='<details class="plan"><summary style="cursor:pointer;font-weight:700">ช่องทางเสริมผ่าน Stripe</summary>'
+        +'<p style="color:var(--dim)">บัตรเครดิต/เดบิต '+esc(premiumPriceText("card_monthly"))+' ต่อเดือนและต่ออายุอัตโนมัติ หรือ PromptPay '+esc(premiumPriceText("promptpay_30d"))+' ต่อ 30 วันแบบจ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ</p>'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+        +(active&&ent.source==="stripe_subscription"?"":'<button class="btn-blue" data-act="premium-checkout" data-plan="card_monthly" '+(cloud.premiumBusy?"disabled":"")+'>สมัครด้วยบัตร</button>')
+        +'<button class="btn-ghost" data-act="premium-checkout" data-plan="promptpay_30d" '+(cloud.premiumBusy?"disabled":"")+'>PromptPay ผ่าน Stripe</button>'
+        +'</div></details>';
+    }
   }
   h+='<div class="plan"><h3>พื้นฐาน</h3><div class="price">฿0 <small>/ ตลอดไป</small></div>'
     +'<ul><li>โพสต์ข้อความ รูป GIF และวิดีโอ</li><li>ตั้งเวลาโพสต์และคิวโพสต์</li><li>บุ๊กมาร์ก ข้อความ และการแจ้งเตือน</li><li>จำกัด 280 ตัวอักษรต่อโพสต์</li></ul></div>';
-  h+='<div class="plan hot"><h3>Premium (จำลอง)</h3><div class="price">฿0 <small>/ โหมดจำลอง ไม่ตัดเงิน</small></div>'
-    +'<ul><li>เครื่องหมายยืนยันข้างชื่อ</li><li>เขียนโพสต์ยาวสูงสุด 2,000 ตัวอักษร</li><li>ทุกอย่างในแผนพื้นฐาน</li></ul>'
-    +(state.me.premium?"":'<button class="btn-blue" data-act="premium-on">เปิดใช้ Premium จำลอง</button>')
-    +'</div>';
+  h+='<p style="color:var(--dim);padding:0 16px 24px">ระบบเปิด Premium หลังเซิร์ฟเวอร์ตรวจยอดและกันการใช้ซองหรือสลิปซ้ำแล้วเท่านั้น</p>';
   return h;
 }
-
 
 function viewLists(){
   var q=(ui.listQuery||"").trim().toLowerCase();
@@ -1728,7 +1745,7 @@ function communityCard(c){
 }
 function viewCommunities(){
   var cq=(ui.communityQuery||"").trim().toLowerCase();
-  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>ชุมชน</h1><div class="sub">กลุ่มในเครื่องนี้ ไม่เชื่อมชุมชน X จริง</div></div>'
+  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>ชุมชน</h1><div class="sub">ชุมชนของผู้ใช้ในเว็บนี้</div></div>'
     +'<button class="iconbtn" data-act="community-new" aria-label="สร้างชุมชน">'+ic("people")+'</button></div></div>';
   h+='<div class="searchbox inline-search">'+ic("search")+'<input id="communitySearch" type="search" placeholder="ค้นหาชุมชน" value="'+esc(ui.communityQuery||"")+'" aria-label="ค้นหาชุมชน" autocomplete="off">'
     +(cq?'<button class="clear-search" data-act="community-search-clear" aria-label="ล้างคำค้นชุมชน">✕</button>':"")+'</div>';
@@ -1738,7 +1755,7 @@ function viewCommunities(){
   if(joined.length)h+='<h2 style="margin:18px 16px 0">ชุมชนของคุณ</h2><div class="card-grid">'+joined.map(communityCard).join("")+'</div>';
   h+='<h2 style="margin:18px 16px 0">ค้นพบชุมชน</h2>';
   h+=discover.length?'<div class="card-grid">'+discover.map(communityCard).join("")+'</div>'
-    :'<div class="empty"><h2>'+(cq?'ไม่พบชุมชน':'เข้าร่วมครบแล้ว')+'</h2><p>'+(cq?'ลองค้นด้วยชื่อหรือคำอธิบายอื่น':'สร้างชุมชนใหม่ของคุณเองได้จากปุ่มด้านบน')+'</p></div>';
+    :'<div class="empty"><h2>'+(cq?'ไม่พบชุมชน':'ยังไม่มีชุมชนให้ค้นพบ')+'</h2><p>'+(cq?'ลองค้นด้วยชื่อหรือคำอธิบายอื่น':'สร้างชุมชนแรกของคุณได้จากปุ่มด้านบน')+'</p></div>';
   return h;
 }
 function viewCommunity(){
@@ -1753,7 +1770,7 @@ function viewCommunity(){
     +'<button class="'+(c.joined?"btn-following":"btn-follow")+'" data-act="community-join" data-id="'+esc(c.id)+'" aria-pressed="'+!!c.joined+'">'+(c.joined?"ออกจากชุมชน":"เข้าร่วมชุมชน")+'</button>'
     +'<button class="btn-ghost" data-act="community-members" data-id="'+esc(c.id)+'">สมาชิกและกฎ</button>'
     +(c.owner?'<button class="btn-ghost" data-act="community-edit" data-id="'+esc(c.id)+'">แก้ไขชุมชน</button><button class="btn-ghost" data-act="community-delete" data-id="'+esc(c.id)+'" style="color:var(--red)">ลบชุมชน</button>':"")
-    +'</div><p style="color:var(--dim);font-size:14px">โพสต์ในชุมชนยังแสดงในฟีดหลักและโปรไฟล์ของคุณ เพราะเป็นข้อมูลชุดเดียวกันในเครื่องนี้</p></div>';
+    +'</div></div>';
   h+=feedList(posts,"ยังไม่มีโพสต์ในชุมชนนี้",c.joined?"เป็นคนแรกที่เริ่มบทสนทนาในชุมชนนี้":"เข้าร่วมชุมชนก่อน แล้วโพสต์แรกของคุณจะแสดงที่นี่");
   return h;
 }
@@ -1776,9 +1793,9 @@ function viewSettings(){
     }).join("")+'</div></div>';
   h+='<div class="setting-row"><div><h3>ขนาดตัวอักษร</h3><p>ปรับขนาดข้อความหลักทั้งเว็บ</p></div>'
     +settingSeg("fontScale",[[0.92,"เล็ก"],[1,"ปกติ"],[1.12,"ใหญ่"],[1.25,"ใหญ่มาก"]])+'</div>';
-  h+='<div class="setting-row"><div><h3>ลดการเคลื่อนไหว</h3><p>หยุดแอนิเมชัน GIF และวิดีโอตัวอย่าง</p></div>'
+  h+='<div class="setting-row"><div><h3>ลดการเคลื่อนไหว</h3><p>หยุดแอนิเมชันและ GIF</p></div>'
     +'<button class="switch'+(st.reduceMotion?" on":"")+'" data-act="setting-toggle" data-key="reduceMotion" role="switch" aria-checked="'+!!st.reduceMotion+'" aria-label="ลดการเคลื่อนไหว"></button></div>';
-  h+='<div class="setting-row"><div><h3>เล่นวิดีโอตัวอย่างอัตโนมัติ</h3><p>เฉพาะแอนิเมชันในเครื่อง ไม่โหลดวิดีโอภายนอก</p></div>'
+  h+='<div class="setting-row"><div><h3>เล่นวิดีโออัตโนมัติ</h3><p>เล่นวิดีโอในฟีดอัตโนมัติเมื่อทำได้</p></div>'
     +'<button class="switch'+(st.autoplay?" on":"")+'" data-act="setting-toggle" data-key="autoplay" role="switch" aria-checked="'+!!st.autoplay+'" aria-label="เล่นอัตโนมัติ"></button></div>';
   h+='<h2 style="margin:22px 16px 4px">บัญชีที่ปิดเสียงและบล็อก</h2>';
   if(!state.muted.length&&!state.blocked.length)h+='<div class="section-pad" style="color:var(--dim)">ยังไม่มีบัญชีที่ปิดเสียงหรือบล็อก</div>';
@@ -1787,7 +1804,7 @@ function viewSettings(){
   h+='<h2 style="margin:22px 16px 4px">ข้อมูลของคุณ</h2>'
     +'<div class="setting-row"><div><h3>ส่งออกข้อมูล</h3><p>ดาวน์โหลดโพสต์ โปรไฟล์ ข้อความ และตั้งค่าเป็น JSON ไฟล์นี้มีข้อมูลส่วนตัวในเครื่อง โปรดเก็บอย่างปลอดภัย</p></div><button class="btn-ghost" data-act="data-export">ส่งออก</button></div>'
     +'<div class="setting-row"><div><h3>นำเข้าข้อมูล</h3><p>แทนที่ข้อมูลในเบราว์เซอร์นี้ด้วยไฟล์ JSON ที่ส่งออกไว้</p></div><button class="btn-ghost" data-act="data-import">นำเข้า</button></div>'
-    +'<div class="setting-row"><div><h3>รีเซ็ตข้อมูลทั้งหมด</h3><p>กลับไปเป็นข้อมูลตัวอย่างเริ่มต้น</p></div><button class="btn-ghost" data-act="reset-data" style="color:var(--red)">รีเซ็ต</button></div>'
+    +'<div class="setting-row"><div><h3>รีเซ็ตข้อมูลทั้งหมด</h3><p>กลับไปเป็นหน้าว่าง</p></div><button class="btn-ghost" data-act="reset-data" style="color:var(--red)">รีเซ็ต</button></div>'
     +'<div class="setting-row"><div style="flex:1"><h3>พื้นที่ข้อมูลในเครื่อง</h3><p>ใช้ประมาณ '+(storageBytes()/1048576).toFixed(2)+' MB จากงบปลอดภัยประมาณ 4.70 MB สื่อขนาดใหญ่ทำให้เต็มเร็ว</p><div class="storage-meter" aria-hidden="true"><span style="width:'+Math.min(100,Math.round(storageBytes()*100/4700000))+'%"></span></div></div></div>'
     +(function(){try{return localStorage.getItem(LS_BACKUP_KEY)?'<div class="setting-row"><div><h3>ข้อมูลสำรองก่อนกู้คืน</h3><p>มีข้อมูลดิบที่สำรองไว้จากข้อมูลเสียหรือก่อนรีเซ็ต</p></div><button class="btn-ghost" data-act="backup-download">ดาวน์โหลดสำรอง</button></div>':"";}catch(e){return "";}})()
     +'<div class="sim-banner">'+cloudDataNotice()+' สถานะเครือข่ายปัจจุบัน: '+(navigator.onLine?"ออนไลน์":"ออฟไลน์")+'</div>';
@@ -1862,7 +1879,7 @@ function renderCenter(){
   else html=viewHome();
   var savedRender=captureRenderState();
   document.getElementById("center").innerHTML=html;
-  var titles={home:"หน้าแรก",explore:"สำรวจ",notifs:"การแจ้งเตือน",messages:"ข้อความ",chat:"ข้อความ",bookmarks:"บุ๊กมาร์ก",scheduled:"โพสต์ที่ตั้งเวลา",profile:ui.profileHandle?"@"+ui.profileHandle:"โปรไฟล์",post:"โพสต์",grok:"Grok จำลอง",premium:"Premium จำลอง",lists:"รายการ",list:"รายการ",communities:"ชุมชน",community:"ชุมชน",settings:"การตั้งค่า",moderation:"คิวดูแลเนื้อหา"};
+  var titles={home:"หน้าแรก",explore:"สำรวจ",notifs:"การแจ้งเตือน",messages:"ข้อความ",chat:"ข้อความ",bookmarks:"บุ๊กมาร์ก",scheduled:"โพสต์ที่ตั้งเวลา",profile:ui.profileHandle?"@"+ui.profileHandle:"โปรไฟล์",post:"โพสต์",grok:"ผู้ช่วย AI",premium:"Premium",lists:"รายการ",list:"รายการ",communities:"ชุมชน",community:"ชุมชน",settings:"การตั้งค่า",moderation:"คิวดูแลเนื้อหา"};
   document.title=(ui.notFound?"ไม่พบหน้านี้":(titles[v]||"X Feed"))+" / X Feed standalone";
   initCanvases();
   syncComposer();
@@ -2210,7 +2227,7 @@ function openEditProfile(){
     +'<button class="btn-ghost" data-act="edit-cover">อัปโหลดภาพปก</button>'
     +(editTmp.coverImg?'<button class="btn-ghost" data-act="edit-cover-remove">ใช้ภาพไล่สีแทน</button>':"")
     +'</div><div class="hue-row" style="margin-top:12px">'+coverHues+'</div></div>'
-    +'<p style="color:var(--dim);font-size:13px">รูปที่อัปโหลดจะถูกย่อขนาดก่อนบันทึก'+(cloud.user?' และ sync ผ่าน Supabase':' และเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น')+'</p>'
+    +'<p style="color:var(--dim);font-size:13px">รูปที่อัปโหลดจะถูกย่อขนาดก่อนบันทึก'+(cloud.user?' และ sync ข้ามเครื่อง':' และเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น')+'</p>'
     +'</div>');
 }
 var editSaving=false, handleCheckTimer=null, handleCheckSeq=0;
@@ -2280,7 +2297,7 @@ function handleChangeErrorText(err){
   if(msg.indexOf("handle_invalid")>=0)return "@handle ต้องมี 3–15 ตัว ใช้ A-Z, a-z, 0-9 และ _ เท่านั้น";
   if(msg.indexOf("not_authenticated")>=0)return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง";
   if(msg.indexOf("profile_not_found")>=0)return "ไม่พบโปรไฟล์บนเซิร์ฟเวอร์ กรุณา sync หรือเข้าสู่ระบบใหม่";
-  if(/function.*change_handle|schema cache/i.test(msg))return "เซิร์ฟเวอร์ยังไม่มีฟีเจอร์เปลี่ยน @handle กรุณา deploy migration ล่าสุดก่อน";
+  if(/function.*change_handle|schema cache/i.test(msg))return "ยังเปลี่ยน @handle ไม่ได้ในตอนนี้ กรุณาลองอีกครั้งภายหลัง";
   return cloudErrorText(err);
 }
 function saveEditProfile(){
@@ -2332,12 +2349,9 @@ function saveEditProfile(){
 }
 function openAbout(){
   openModal(modalHead("เกี่ยวกับเว็บนี้")+'<div class="m-body">'
-    +'<p>เว็บฟีดนี้เป็น <b>ไฟล์ HTML เดียวจบ</b> ไม่มีเซิร์ฟเวอร์ ไม่มี CDN และไม่มีภาพภายนอก เปิดจากไฟล์ในเครื่องหรือวางบน static hosting เช่น GitHub Pages ได้ทันที</p>'
-    +'<p style="color:var(--dim)">โพสต์ สื่อที่แนบ คิวตั้งเวลา และโปรไฟล์ เก็บอยู่ใน localStorage ของเบราว์เซอร์เครื่องที่เปิดเว็บ ข้อมูลจึงอยู่เฉพาะเครื่องและเบราว์เซอร์นั้น ล้างข้อมูลเบราว์เซอร์เมื่อใด ข้อมูลในเว็บนี้จะหายไปด้วย</p>'
-    +'<p style="color:var(--dim)">บัญชีตัวอย่างเป็นบัญชีสมมติ Grok และ Premium เป็นโหมดจำลอง ไม่เชื่อมต่อบริการจริงและไม่มีการตัดเงิน</p>'
-    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">'
-    +'<button class="btn-blue" data-act="download">ดาวน์โหลด index.html</button>'
-    +'<button class="btn-ghost" data-act="close-modal">ปิด</button></div></div>');
+    +'<p>เว็บฟีดสำหรับโพสต์ ตอบกลับ ติดตาม ส่งข้อความ และเข้าร่วมชุมชน</p>'
+    +'<p style="color:var(--dim)">เข้าสู่ระบบเพื่อ sync โปรไฟล์ โพสต์ ข้อความ การตั้งค่า และ Premium ข้ามเครื่อง</p>'
+    +'<div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn-blue" data-act="close-modal">ปิด</button></div></div>');
 }
 function downloadSelf(){
   closePop(); closeModal();
@@ -2372,12 +2386,12 @@ function copyText(text, okMsg){
   else fallback();
 }
 
-/* ---------------- grok จำลอง / แชทจำลอง ---------------- */
+/* ---------------- ผู้ช่วย AI ---------------- */
 function grokAnswer(q){
   var posts=visiblePosts();
   var lower=q.toLowerCase();
   if(lower.indexOf("เทรนด์")>=0)
-    return "เทรนด์ในฟีดตอนนี้:\n"+TRENDS.map(function(t,i){return (i+1)+". "+t.name+" ("+t.cnt+")";}).join("\n");
+    var trends=trendData();return trends.length?"เทรนด์ในฟีดตอนนี้:\n"+trends.map(function(t,i){return (i+1)+". "+t.name+" ("+t.cnt+")";}).join("\n"):"ตอนนี้ยังไม่มีแฮชแท็กที่เป็นเทรนด์ในฟีดครับ";
   if(lower.indexOf("นิยม")>=0||lower.indexOf("ยอด")>=0){
     var top=posts.slice().sort(function(a,b){return b.likes-a.likes;})[0];
     if(top) return "โพสต์ที่ได้รับความนิยมสุดคือของ "+getUser(top.handle).name+" (ถูกใจ "+fmtNum(top.likes)+" ครั้ง):\n“"+top.text.split("\n")[0]+"”";
@@ -2386,7 +2400,7 @@ function grokAnswer(q){
     var top3=posts.slice().sort(function(a,b){return b.likes-a.likes;}).slice(0,3);
     return "สรุปฟีดตอนนี้ มีโพสต์ทั้งหมด "+posts.length+" โพสต์ เรื่องเด่นคือ:\n"
       +top3.map(function(p){return "• "+getUser(p.handle).name+": "+p.text.split("\n")[0];}).join("\n")
-      +"\n\n(คำตอบจากโพสต์ในเครื่องเท่านั้น ไม่ใช่ Grok จริง)";
+      +"\n\n(สรุปจากโพสต์ในฟีดนี้)";
   }
   var cleaned=lower.replace(/ค้นหา|เรื่อง|หน่อย|ให้|อะไร|บ้าง|เกี่ยวกับ|โพสต์/g," ").trim();
   var words=cleaned.split(/\s+/).filter(function(w){return w.length>=2;});
@@ -2399,7 +2413,7 @@ function grokAnswer(q){
   if(hits.length)
     return "เจอ "+hits.length+" โพสต์ที่เกี่ยวข้อง:\n"
       +hits.slice(0,3).map(function(p){return "• "+getUser(p.handle).name+" (@"+p.handle+"): "+p.text.split("\n")[0];}).join("\n");
-  return "ผมเป็น Grok จำลองที่ตอบจากโพสต์ในฟีดนี้เท่านั้น ลองถามว่า “สรุปฟีดวันนี้” “มีเทรนด์อะไรบ้าง” หรือค้นหาคำที่อยู่ในโพสต์ดูครับ";
+  return "ผมตอบจากโพสต์ในฟีดนี้เท่านั้น ลองถามว่า “สรุปฟีดวันนี้” “มีเทรนด์อะไรบ้าง” หรือค้นหาคำที่อยู่ในโพสต์ดูครับ";
 }
 function askGrok(q){
   q=(q||"").trim().slice(0,1000);if(!q){toast("กรุณาเขียนคำถามก่อนส่ง",true);return;}
@@ -2417,22 +2431,15 @@ function askGrok(q){
       return "@"+post.handle+": "+String(post.text||"").slice(0,280);
     }).join("\n");
     invokeFunction("ai-assistant",{prompt:q,context:context}).then(function(data){
-      finish(data.text||"AI provider ไม่ได้ส่งคำตอบกลับมา");
+      finish(data.text||"AI ไม่ได้ส่งคำตอบกลับมา");
     }).catch(function(){
       cloud.providerStatus.ai="not-configured";
-      finish("เรียก AI provider ไม่สำเร็จ จึงตอบด้วยผู้ช่วยในเครื่องแทน:\n"+grokAnswer(q));
+      finish("เรียก AI ไม่สำเร็จ จึงตอบจากโพสต์ในฟีดแทน:\n"+grokAnswer(q));
     });
   }else{
     finish(grokAnswer(q));
   }
 }
-var CHAT_REPLIES=[
-  "รับทราบครับ เดี๋ยวผมดูให้เลย",
-  "เห็นด้วยเลย อันนี้น่าสนใจมาก",
-  "ขอบคุณที่ส่งมานะครับ ไว้คุยกันต่อ",
-  "โอเคครับ แล้วเจอกันในฟีดนะ",
-  "จริงครับ ช่วงนี้เรื่องนี้กำลังมาแรงเลย"
-];
 function sendChat(){
   var c=state.convos.filter(function(x){return x.id===ui.convoId;})[0];
   if(!c)return;
@@ -2444,17 +2451,6 @@ function sendChat(){
   chatDraftMedia=null;delete state.chatDrafts[c.id];
   if(!save()){renderCenter();return;}
   renderCenter();
-  var convoId=c.id,n=c.msgs.length;
-  setTimeout(function(){
-    refreshStateFromStorage();
-    var cc=state.convos.filter(function(x){return x.id===convoId;})[0];
-    if(!cc||state.blocked.indexOf(cc.handle)>=0)return;
-    var viewing=ui.view==="chat"&&ui.convoId===convoId;
-    cc.msgs.push({id:uid(),from:"them",text:CHAT_REPLIES[n%CHAT_REPLIES.length],ts:Date.now(),reaction:"",read:viewing});
-    if(!save())return;
-    if(viewing||ui.view==="messages")renderAll();
-    else renderNav();
-  },1300);
 }
 function addReply(postId, text){
   var p=state.posts.filter(function(x){return x.id===postId;})[0];
@@ -2482,7 +2478,7 @@ function openListModal(list){
   openModal(modalHead(editing?"แก้ไขรายการ":"สร้างรายการ")+'<div class="m-body">'
     +'<div class="field"><label for="listName">ชื่อรายการ</label><input type="text" id="listName" maxlength="25" value="'+esc(list.name)+'"></div>'
     +'<div class="field"><label for="listDesc">คำอธิบาย</label><textarea id="listDesc" maxlength="100">'+esc(list.desc||"")+'</textarea></div>'
-    +'<label class="check-row"><input type="checkbox" id="listPrivate" '+(list.private?"checked":"")+'> <span><b>รายการส่วนตัว</b><br><span style="color:var(--dim)">เป็นเพียงเครื่องหมายในเครื่องนี้ ไม่ใช่สิทธิ์การเข้าถึงบนเซิร์ฟเวอร์</span></span></label>'
+    +'<label class="check-row"><input type="checkbox" id="listPrivate" '+(list.private?"checked":"")+'> <span><b>รายการส่วนตัว</b><br><span style="color:var(--dim)">แสดงเฉพาะในบัญชีของคุณ</span></span></label>'
     +'<h3>สมาชิก</h3>'+[state.me.handle].concat(Object.keys(USERS)).map(function(h){
       var u=getUser(h);
       return '<label class="check-row">'+avatarHTML(u,36)+'<span style="flex:1"><b>'+esc(u.name)+(h===state.me.handle?' (คุณ)':'')+'</b><br><span style="color:var(--dim)">@'+esc(h)+'</span></span>'
@@ -2494,30 +2490,33 @@ function openListModal(list){
 function openCommunityModal(community){
   var editing=!!community;
   community=community||{id:"",name:"",desc:""};
-  openModal(modalHead(editing?"แก้ไขชุมชน":"สร้างชุมชน")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">ชุมชนนี้อยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ได้สร้างชุมชนบน X จริง</p>'
+  openModal(modalHead(editing?"แก้ไขชุมชน":"สร้างชุมชน")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">ตั้งชื่อและคำอธิบายชุมชนของคุณ</p>'
     +'<div class="field"><label for="communityName">ชื่อชุมชน</label><input type="text" id="communityName" maxlength="40" value="'+esc(community.name)+'"></div>'
     +'<div class="field"><label for="communityDesc">คำอธิบาย</label><textarea id="communityDesc" maxlength="160">'+esc(community.desc||"")+'</textarea></div>'
     +'<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" data-act="close-modal">ยกเลิก</button>'
     +'<button class="btn-blue" data-act="community-save" data-id="'+esc(community.id)+'">'+(editing?"บันทึก":"สร้างชุมชน")+'</button></div></div>');
 }
 function openConnections(handle,kind){
-  var handles;
-  if(kind==="following"&&handle===state.me.handle)handles=state.me.following;
-  else if(kind==="followers"&&handle!==state.me.handle)handles=Object.keys(USERS).filter(function(h){return h!==handle;}).slice(0,5);
-  else if(kind==="followers")handles=Object.keys(USERS).slice(0,4);
-  else handles=Object.keys(USERS).filter(function(h){return h!==handle;}).slice(0,4);
-  handles=handles.filter(function(h){return state.blocked.indexOf(h)<0;});
+  var handles=[];
+  if(kind==="following"&&handle===state.me.handle)handles=state.me.following.slice();
+  else if(kind==="followers"&&handle===state.me.handle)handles=(cloud.followerHandles||[]).slice();
+  else if(kind==="followers")handles=(cloud.followersByHandle&&cloud.followersByHandle[handle])||[];
+  else handles=(cloud.followingHandlesByHandle&&cloud.followingHandlesByHandle[handle])||[];
+  handles=handles.filter(function(h){return state.blocked.indexOf(h)<0&&USERS[h];});
   openModal(modalHead(kind==="following"?"กำลังติดตาม":"ผู้ติดตาม")+'<div class="m-body">'
-    +(handles.length?handles.map(whoRow).join(""):'<div class="empty"><h2>ยังไม่มีบัญชี</h2><p>บัญชีที่ติดตามจะแสดงที่นี่</p></div>')
+    +(handles.length?handles.map(whoRow).join(""):'<div class="empty"><h2>ยังไม่มีบัญชี</h2><p>'+(kind==="following"?"บัญชีที่ติดตามจะแสดงที่นี่":"ผู้ติดตามจะแสดงที่นี่")+'</p></div>')
     +'</div>');
 }
 function openNewMessage(){
-  openModal(modalHead("ข้อความใหม่")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">เลือกบัญชีตัวอย่างเพื่อเริ่มหรือเปิดบทสนทนาในเครื่องนี้</p>'
-    +Object.keys(USERS).map(function(h){
-      var u=USERS[h];
-      return '<button class="listrow" data-act="message-start" data-handle="'+esc(h)+'">'+avatarHTML(u,44)
-        +'<span class="grow"><span class="t">'+esc(u.name)+'</span><span class="d" style="display:block">@'+esc(h)+' · '+esc(u.bio)+'</span></span></button>';
-    }).join("")+'</div>');
+  openModal(modalHead("ข้อความใหม่")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">เลือกผู้ใช้เพื่อเริ่มหรือเปิดบทสนทนา</p>'
+    +(Object.keys(USERS).filter(function(h){return h!==state.me.handle;}).length
+      ? Object.keys(USERS).filter(function(h){return h!==state.me.handle;}).map(function(h){
+          var u=USERS[h];
+          return '<button class="listrow" data-act="message-start" data-handle="'+esc(h)+'">'+avatarHTML(u,44)
+            +'<span class="grow"><span class="t">'+esc(u.name)+'</span><span class="d" style="display:block">@'+esc(h)+' · '+esc(u.bio)+'</span></span></button>';
+        }).join("")
+      : '<div class="empty"><h2>ยังไม่มีผู้ใช้อื่น</h2><p>เมื่อมีผู้ใช้สมัครเพิ่ม คุณจะเริ่มบทสนทนาได้ที่นี่</p></div>')
+    +'</div>');
 }
 function startConversation(handle){
   if(state.blocked.indexOf(handle)>=0){toast("คุณบล็อกบัญชีนี้อยู่ เลิกบล็อกก่อนเริ่มบทสนทนา",true);return;}
@@ -2765,7 +2764,7 @@ document.addEventListener("click", function(ev){
     case "download": downloadSelf(); break;
     case "about": closePop(); openAbout(); break;
     case "reset-data": closePop();
-      confirmModal("รีเซ็ตข้อมูลทั้งหมด?","โพสต์ โปรไฟล์ ข้อความ และคิวตั้งเวลาในเบราว์เซอร์นี้จะถูกลบ ระบบจะสำรองข้อมูลดิบไว้ก่อน และกลับไปเป็นข้อมูลตัวอย่างเริ่มต้น","รีเซ็ต",function(){
+      confirmModal("รีเซ็ตข้อมูลทั้งหมด?","โพสต์ โปรไฟล์ ข้อความ และคิวตั้งเวลาในเบราว์เซอร์นี้จะถูกลบ ระบบจะสำรองข้อมูลดิบไว้ก่อน และกลับไปเป็นหน้าว่าง","รีเซ็ต",function(){
         try{backupRaw(localStorage.getItem(LS_KEY),"before-reset");localStorage.removeItem(LS_KEY);}catch(e){}
         state=sanitizeState(seedState());draft=emptyDraft();chatDraftMedia=null;editTmp=null;lastDeleted=null;
         ui={view:"home",tab:"foryou",profileHandle:state.me.handle,profileTab:"posts",postId:null,convoId:null,query:"",exploreTab:"foryou",notifTab:"all",listId:null,communityId:null,bookmarkQuery:"",messageQuery:"",listQuery:"",communityQuery:"",notFound:null};
@@ -2928,7 +2927,7 @@ document.addEventListener("click", function(ev){
       closePop();
       var reportPost=findPost(id);
       var canBackendReport=!!(cloud.user&&reportPost&&cloud.remotePostIds[id]);
-      openModal(modalHead("รายงานโพสต์")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(canBackendReport?'รายงานจะส่งเข้าคิวผู้ดูแลของเว็บนี้บน Supabase และซ่อนโพสต์จากฟีดของคุณ ไม่ได้ส่งไป X จริง':'โพสต์นี้เป็นข้อมูลในเครื่อง/ตัวอย่าง หรือคุณยังไม่ได้เข้าสู่ระบบ รายงานจึงเก็บในเครื่องและซ่อนโพสต์จากฟีดของคุณเท่านั้น')+'</p>'
+      openModal(modalHead("รายงานโพสต์")+'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(canBackendReport?'รายงานจะส่งเข้าคิวผู้ดูแลและซ่อนโพสต์จากฟีดของคุณ':'เข้าสู่ระบบก่อนส่งรายงานเข้าคิวผู้ดูแล ตอนนี้รายงานจะซ่อนโพสต์จากฟีดของคุณเท่านั้น')+'</p>'
         +["สแปมหรือหลอกลวง","คุกคามหรือเกลียดชัง","ข้อมูลเท็จ","เนื้อหาไม่เหมาะสม","อื่น ๆ"].map(function(r){
           return '<button class="listrow" data-act="report-submit" data-id="'+esc(id)+'" data-reason="'+esc(r)+'"><span class="grow"><span class="t">'+r+'</span></span></button>';
         }).join("")+'</div>');
@@ -2942,7 +2941,7 @@ document.addEventListener("click", function(ev){
       if(!save()){renderAll();break;}closeModal();if(ui.view==="post"&&ui.postId===id)go("home");else renderAll();
       if(backendReport){
         submitBackendReport(id,reportReason);
-      }else toast("ขอบคุณ รายงานถูกบันทึกในเครื่องและซ่อนโพสต์แล้ว");
+      }else toast("ขอบคุณ ซ่อนโพสต์จากฟีดของคุณแล้ว");
       break; }
     case "connections": openConnections(handle,el.getAttribute("data-kind")); break;
     case "profile-message": startConversation(handle); break;
@@ -3041,13 +3040,13 @@ document.addEventListener("click", function(ev){
       moderateReport(el.getAttribute("data-id"),el.getAttribute("data-action")); break;
     case "moderation-refresh": pullCloudNow(true); break;
     case "ai-provider-check": checkProviderStatus("ai",true); break;
-    case "premium-provider-check": checkProviderStatus("premium",true); break;
-    case "premium-on":
-      state.me.premium=true; save(); renderAll();
-      toast("เปิด Premium จำลองแล้ว ไม่มีการตัดเงินจริง"); break;
-    case "premium-off":
-      state.me.premium=false;if(!save()){renderAll();break;}renderAll();
-      toast(graphemeLength(draft.text)>280?"ปิด Premium แล้ว ฉบับร่างปัจจุบันยาวเกิน 280 ตัวอักษรและต้องตัดก่อนโพสต์":"ปิด Premium จำลองแล้ว");break;
+    case "premium-provider-check":
+    case "premium-refresh": checkProviderStatus("premium",true); break;
+    case "premium-truemoney": submitTrueMoneyPremium(); break;
+    case "premium-slip": submitSlipPremium(); break;
+    case "premium-checkout": startPremiumCheckout(el.getAttribute("data-plan")); break;
+    case "premium-portal": openPremiumPortal("portal"); break;
+    case "premium-cancel": openPremiumPortal("cancel"); break;
 
     case "search-clear": ui.query="";renderAll();{var sc=document.getElementById("exploreSearch");if(sc)sc.focus();}break;
     case "recent-search": ui.query=el.getAttribute("data-q");ui.exploreTab="top";rememberSearch(ui.query);go("explore");break;
@@ -3114,7 +3113,7 @@ document.addEventListener("click", function(ev){
         renderAll();toast("ลบการตอบกลับแล้ว");
       });break; }
     case "grok-clear":
-      confirmModal("ล้างประวัติ Grok จำลอง?","คำถามและคำตอบจำลองในเครื่องนี้จะถูกลบ","ล้างประวัติ",function(){
+      confirmModal("ล้างประวัติผู้ช่วย AI?","คำถามและคำตอบในเครื่องนี้จะถูกลบ","ล้างประวัติ",function(){
         state.grokMsgs=[];if(!save()){renderAll();return;}renderAll();toast("ล้างประวัติแล้ว");
       });break;
     case "list-pin": {
@@ -3123,10 +3122,10 @@ document.addEventListener("click", function(ev){
     case "community-members": {
       var cmem=state.communities.filter(function(x){return x.id===id;})[0];if(!cmem)break;
       openModal(modalHead("สมาชิกและกฎชุมชน")+'<div class="m-body"><p><b>'+esc(cmem.name)+'</b> · '+fmtNum(cmem.members+(cmem.joined?1:0))+' สมาชิก</p>'
-        +'<p style="color:var(--dim)">รายชื่อสมาชิกตัวอย่างในเครื่องนี้</p>'
-        +[state.me.handle].concat(Object.keys(USERS).slice(0,5)).map(whoRow).join("")
+        +'<p style="color:var(--dim)">สมาชิกที่แสดงจากข้อมูลปัจจุบัน</p>'
+        +(cmem.joined?whoRow(state.me.handle):'<p style="color:var(--dim)">เข้าร่วมชุมชนเพื่อเริ่มโพสต์</p>')
         +'<h3>กฎชุมชน</h3><ul style="color:var(--dim)"><li>เคารพสมาชิกและไม่คุกคาม</li><li>ไม่สแปมหรือหลอกลวง</li><li>โพสต์ให้ตรงหัวข้อชุมชน</li></ul>'
-        +'<p style="color:var(--dim)">กฎและการจัดการเป็นเพียงข้อมูลในเครื่อง ไม่เชื่อมชุมชน X จริง</p></div>');
+        +'</div>');
       break; }
     case "community-edit": {
       var ced=state.communities.filter(function(x){return x.id===id;})[0];
@@ -3295,6 +3294,8 @@ var cloud = {
   pendingMigration:null, desiredProfile:null, authEvent:null,
   isModerator:false, isAdmin:false, roles:[], reports:[], myReports:[], moderationActions:[],
   providerStatus:{ai:"unknown",premium:"unknown",push:"unknown"},
+  premiumStatus:null,stripeStatus:null,premiumEntitlement:null,premiumSubscription:null,premiumBusy:false,
+  followerHandles:[],followersByHandle:{},followingByHandle:{},followingHandlesByHandle:{},
   pushConfig:{loaded:false,loading:false,configured:false,publicKey:"",source:null,configuredAt:null,error:"",bootstrapping:false},
   push:{supported:false,permission:"default",subscribed:false,endpoint:null,swReady:false,message:"",keyMismatch:false}
 };
@@ -3316,14 +3317,14 @@ function cloudConfigValid(){
   return true;
 }
 function cloudStatusText(){
-  if(!cloud.configured)return "โหมดในเครื่อง: ยังไม่เชื่อม Supabase ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้";
-  if(!cloud.user)return "เชื่อม Supabase แล้ว แต่ยังไม่ได้เข้าสู่ระบบ ข้อมูลปัจจุบันยังอยู่ในเครื่องนี้";
-  return "บัญชี Supabase: @"+(cloud.profile?cloud.profile.handle:state.me.handle)+" · "+cloud.message;
+  if(!cloud.configured)return "ข้อมูลเก็บในเครื่องนี้";
+  if(!cloud.user)return "ยังไม่ได้เข้าสู่ระบบ";
+  return "@"+(cloud.profile?cloud.profile.handle:state.me.handle)+" · "+cloud.message;
 }
 function cloudDataNotice(){
-  if(!cloud.configured)return "ยังไม่เชื่อม backend ข้อมูลทั้งหมดอยู่เฉพาะใน localStorage ของเบราว์เซอร์และเครื่องนี้ ไม่ sync ข้ามเครื่อง";
-  if(!cloud.user)return "ตั้งค่า Supabase แล้ว แต่ยังไม่ได้เข้าสู่ระบบ ข้อมูลปัจจุบันยังอยู่เฉพาะในเครื่องนี้จนกว่าจะ login และยืนยันการย้ายข้อมูล";
-  return "เข้าสู่ระบบแล้ว โปรไฟล์ โพสต์ ปฏิสัมพันธ์ การตั้งค่า ข้อความ และการแจ้งเตือนจะ sync ผ่าน Supabase ส่วนสำเนาในเครื่องใช้เป็นแคชและข้อมูลตัวอย่างบางส่วนยังอยู่ในเครื่อง";
+  if(!cloud.configured)return "ข้อมูลในเครื่องนี้ยังไม่ sync ข้ามเครื่อง";
+  if(!cloud.user)return "เข้าสู่ระบบเพื่อ sync ข้อมูลข้ามเครื่อง";
+  return "โปรไฟล์ โพสต์ ข้อความ และการตั้งค่าของคุณ sync ข้ามเครื่องแล้ว";
 }
 function cloudAccountHTML(){
   var h='<h2 style="margin:22px 16px 4px">บัญชีและ sync ข้ามเครื่อง</h2>';
@@ -3338,12 +3339,12 @@ function cloudAccountHTML(){
   }
   var last=cloud.lastSyncAt?fmtDateTime(cloud.lastSyncAt):"ยังไม่เคย sync ในเซสชันนี้";
   h+='<div class="setting-row"><div><h3>@'+esc(cloud.profile?cloud.profile.handle:state.me.handle)+'</h3>'
-    +'<p>'+esc(cloud.user.email||"บัญชี Supabase")+'<br>สถานะ: '+esc(cloud.message)+'<br>sync ล่าสุด: '+esc(last)+'</p></div>'
+    +'<p>'+esc(cloud.user.email||"บัญชีของคุณ")+'<br>สถานะ: '+esc(cloud.message)+'<br>sync ล่าสุด: '+esc(last)+'</p></div>'
     +'<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-ghost" data-act="auth-sync-now">sync ตอนนี้</button>'
     +'<button class="btn-ghost" data-act="auth-pull-now">ดึงข้อมูลล่าสุด</button>'
     +'<button class="btn-ghost" data-act="auth-signout">ออกจากระบบ</button></span></div>';
   if(cloud.pendingMigration){
-    h+='<div class="sim-banner"><b>มีข้อมูลในเครื่องรอตัดสินใจ</b><br>พบโพสต์ของคุณ '+cloud.pendingMigration.posts+' รายการ และโพสต์ตั้งเวลา '+cloud.pendingMigration.scheduled+' รายการ ข้อมูลตัวอย่างจะไม่ถูกอัปโหลด เลือกอัปโหลดขึ้นบัญชีหรือใช้ข้อมูลบนคลาวด์อย่างเดียว<br>'
+    h+='<div class="sim-banner"><b>มีข้อมูลในเครื่องรอตัดสินใจ</b><br>พบโพสต์ของคุณ '+cloud.pendingMigration.posts+' รายการ และโพสต์ตั้งเวลา '+cloud.pendingMigration.scheduled+' รายการ เลือกอัปโหลดขึ้นบัญชีหรือใช้ข้อมูลบนคลาวด์อย่างเดียว<br>'
       +'<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn-blue" data-act="auth-migrate-upload">อัปโหลดข้อมูลของฉัน</button>'
       +'<button class="btn-ghost" data-act="auth-migrate-skip">ใช้ข้อมูลบนคลาวด์อย่างเดียว</button></span></div>';
   }
@@ -3443,7 +3444,7 @@ function openAuthModal(mode){
   }
   var signup=mode==="signup";
   openModal(modalHead(signup?"สมัครบัญชี":"เข้าสู่ระบบ")
-    +'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(signup?"สร้างบัญชีเพื่อ sync ข้ามเครื่อง ข้อมูลตัวอย่างในเครื่องจะไม่ถูกอัปโหลดโดยอัตโนมัติ":"เข้าสู่ระบบเพื่อดึงโปรไฟล์ โพสต์ และการตั้งค่าจาก Supabase")+'</p>'
+    +'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(signup?"สร้างบัญชีเพื่อ sync ข้ามเครื่อง":"เข้าสู่ระบบเพื่อดึงโปรไฟล์ โพสต์ และการตั้งค่าของคุณ")+'</p>'
     +'<div class="field"><label for="authEmail">อีเมล</label><input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>'
     +'<div class="field"><label for="authPassword">รหัสผ่าน</label><input type="password" id="authPassword" autocomplete="'+(signup?"new-password":"current-password")+'" placeholder="อย่างน้อย 8 ตัวอักษร"></div>'
     +(signup?'<div class="field"><label for="authName">ชื่อที่แสดง</label><input type="text" id="authName" maxlength="50" value="'+esc(state.me.name)+'"></div>'
@@ -3526,6 +3527,7 @@ function handleCloudSession(user,event){
   if(!user){
     cloud.user=null;cloud.profile=null;cloud.pendingMigration=null;
     cloud.isModerator=false;cloud.isAdmin=false;cloud.roles=[];cloud.reports=[];cloud.myReports=[];cloud.moderationActions=[];
+    cloud.premiumEntitlement=null;cloud.premiumSubscription=null;state.me.premium=false;
     unsubscribeCloudRealtime();
     setCloudStatus("signed-out","ยังไม่ได้เข้าสู่ระบบ");
     return Promise.resolve();
@@ -3543,7 +3545,7 @@ function handleCloudSession(user,event){
     cloud.profile=profile;
     subscribeCloudRealtime();
     var meta=cloudMeta();
-    var localMine=state.posts.filter(function(p){return p.mine&&!/^s[1-8]$/.test(p.id);});
+    var localMine=state.posts.filter(function(p){return p.mine;});
     if(!meta.migrationDecision&&(localMine.length||state.scheduled.length)){
       cloud.pendingMigration={posts:localMine.length,scheduled:state.scheduled.length};
       setCloudStatus("migration","รอเลือกว่าจะอัปโหลดข้อมูลในเครื่องหรือไม่");
@@ -3585,7 +3587,7 @@ function ensureCloudProfile(){
 function subscribeCloudRealtime(){
   unsubscribeCloudRealtime();
   if(!cloud.client||!cloud.user||!cloud.client.channel)return;
-  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members","content_reports","user_roles","moderation_actions","profile_handle_history"];
+  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members","content_reports","user_roles","moderation_actions","profile_handle_history","premium_entitlements","premium_subscriptions","premium_checkout_sessions"];
   var channel=cloud.client.channel("xfeed-sync-"+cloud.user.id);
   tables.forEach(function(table){
     var filter=null;
@@ -3622,7 +3624,7 @@ function profileToUser(profile,followerCount){
   };
 }
 function pullCloudNow(manual){
-  if(!cloud.user){toast("เข้าสู่ระบบก่อนดึงข้อมูลจาก Supabase",true);return;}
+  if(!cloud.user){toast("เข้าสู่ระบบก่อนดึงข้อมูลล่าสุด",true);return;}
   pullCloudState(manual).catch(function(err){toast(cloudErrorText(err),true);});
 }
 function syncCloudNow(manual){
@@ -3634,7 +3636,7 @@ function syncCloudNow(manual){
 function pullCloudState(manual,keepLocalMine){
   if(!cloud.client||!cloud.user||cloud.pulling)return Promise.resolve();
   cloud.pulling=true;cloud.suppress=true;
-  setCloudStatus("working","กำลังดึงข้อมูลล่าสุดจาก Supabase…");
+  setCloudStatus("working","กำลังดึงข้อมูลล่าสุด…");
   var data={};
   return Promise.all([
     cloudSelect("profiles","created_at",true,1000),
@@ -3655,7 +3657,12 @@ function pullCloudState(manual,keepLocalMine){
     cloudSelect("user_roles",null,true,100).catch(function(){return [];}),
     cloudSelect("content_reports","created_at",false,500).catch(function(){return [];}),
     cloudSelect("moderation_actions","created_at",false,200).catch(function(){return [];}),
-    cloudSelect("profile_handle_history","changed_at",false,5000).catch(function(){return [];})
+    cloudSelect("profile_handle_history","changed_at",false,5000).catch(function(){return [];}),
+    cloud.client.from("premium_entitlements").select("*").eq("user_id",cloud.user.id).maybeSingle()
+      .then(function(r){return r.error?null:r.data;}).catch(function(){return null;}),
+    cloud.client.from("premium_subscriptions").select("*").eq("user_id",cloud.user.id)
+      .order("updated_at",{ascending:false}).limit(1).maybeSingle()
+      .then(function(r){return r.error?null:r.data;}).catch(function(){return null;})
   ]).then(function(results){
     data.profiles=results[0];data.posts=results[1].filter(function(p){return !p.deleted_at;});
     data.replies=results[2].filter(function(r){return !r.deleted_at;});
@@ -3667,6 +3674,7 @@ function pullCloudState(manual,keepLocalMine){
     data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;});
     data.communities=results[13];data.communityMembers=results[14];
     data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];data.handleHistory=results[18]||[];
+    data.premiumEntitlement=results[19]||null;data.premiumSubscription=results[20]||null;
     mergeCloudData(data,keepLocalMine);
     cloud.suppress=false;cloud.pulling=false;
     loadPushPublicConfig(true);
@@ -3708,7 +3716,7 @@ function mergeCloudData(data,keepLocalMine){
       name:myProfile.display_name||state.me.name,handle:myProfile.handle,bio:myProfile.bio||"",
       hue:myProfile.hue==null?210:myProfile.hue,avatar:myProfile.avatar_url||null,
       coverHue:myProfile.cover_hue==null?210:myProfile.cover_hue,coverImg:myProfile.cover_url||null,
-      premium:!!myProfile.premium||!!state.me.premium,
+      premium:false,
       following:data.follows.filter(function(f){return f.follower_id===cloud.user.id;}).map(function(f){return f.following_handle;}).filter(Boolean),
       joined:state.me.joined,location:myProfile.location||"",website:myProfile.website||""
     };
@@ -3724,6 +3732,20 @@ function mergeCloudData(data,keepLocalMine){
   cloud.moderationActions=cloud.isModerator?(data.moderationActions||[]):[];
   cloud.remoteFollowing={};
   state.me.following.forEach(function(h){cloud.remoteFollowing[h]=true;});
+  cloud.premiumEntitlement=data.premiumEntitlement||null;
+  cloud.premiumSubscription=data.premiumSubscription||null;
+  cloud.followersByHandle={};cloud.followingByHandle={};cloud.followingHandlesByHandle={};
+  data.follows.forEach(function(f){
+    var follower=cloud.profilesById[f.follower_id],following=cloud.profilesById[f.following_id];
+    if(follower&&following){
+      if(!cloud.followersByHandle[following.handle])cloud.followersByHandle[following.handle]=[];
+      cloud.followersByHandle[following.handle].push(follower.handle);
+      if(!cloud.followingHandlesByHandle[follower.handle])cloud.followingHandlesByHandle[follower.handle]=[];
+      cloud.followingHandlesByHandle[follower.handle].push(following.handle);
+      cloud.followingByHandle[follower.handle]=(cloud.followingByHandle[follower.handle]||0)+1;
+    }
+  });
+  cloud.followerHandles=cloud.followersByHandle[state.me.handle]||[];
 
   var likeCounts=countBy(data.likes,"post_id"),repostCounts=countBy(data.reposts,"post_id");
   var myLikes={},myReposts={},myBookmarks={},myPollVotes={},replyLikeCounts=countBy(data.replyLikes,"reply_id"),myReplyLikes={};
@@ -3779,7 +3801,6 @@ function mergeCloudData(data,keepLocalMine){
   var syncedBefore=meta.syncedPostIds||{};
   var localKept=state.posts.filter(function(p){
     if(cloud.remotePostIds[p.id])return false;
-    if(/^s[1-8]$/.test(p.id))return true;
     if(p.mine&&!syncedBefore[p.id])return true;
     if(p.mine&&localOnly[p.id])return true;
     return false;
@@ -3864,6 +3885,7 @@ function mergeCloudData(data,keepLocalMine){
     });
 
   state=sanitizeState(state);
+  state.me.premium=isPremiumActive();
   applySettings();
   saveLocalOnly();
 }
@@ -3871,7 +3893,7 @@ function migrateLocalToCloud(){
   var meta=cloudMeta();meta.migrationDecision="uploaded";meta.localOnlyPostIds={};saveCloudMeta(meta);
   cloud.pendingMigration=null;
   pushCloudState(true).then(function(){return pullCloudState(false);})
-    .then(function(){toast("อัปโหลดข้อมูลของคุณขึ้นบัญชีแล้ว ข้อมูลตัวอย่างไม่ได้ถูกอัปโหลด");renderAll();})
+    .then(function(){toast("อัปโหลดข้อมูลของคุณขึ้นบัญชีแล้ว ");renderAll();})
     .catch(function(err){toast("ย้ายข้อมูลไม่สำเร็จ: "+cloudErrorText(err),true);});
 }
 function skipLocalMigration(){
@@ -4508,6 +4530,79 @@ function localPushTest(){
       }).then(function(){toast("แสดงการแจ้งเตือนทดสอบในเครื่องแล้ว");renderAll();});
   }).catch(function(err){toast("ทดสอบแจ้งเตือนในเครื่องไม่สำเร็จ: "+cloudErrorText(err),true);});
 }
+function applyPremiumStatus(data){
+  cloud.premiumStatus=data||null;
+  if(data&&data.entitlement!==undefined)cloud.premiumEntitlement=data.entitlement;
+  state.me.premium=isPremiumActive();
+}
+function applyStripeStatus(data){
+  cloud.stripeStatus=data||null;
+  if(data&&data.entitlement&&!cloud.premiumEntitlement)cloud.premiumEntitlement=data.entitlement;
+  if(data&&data.subscription!==undefined)cloud.premiumSubscription=data.subscription;
+  state.me.premium=isPremiumActive();
+}
+function finishManualPremium(data){
+  cloud.premiumBusy=false;
+  if(data&&data.entitlement)cloud.premiumEntitlement=data.entitlement;
+  state.me.premium=isPremiumActive();
+  toast("เปิด Premium แล้ว ใช้ได้ถึง "+fmtDateTime(Date.parse(cloud.premiumEntitlement.valid_until)));
+  pullCloudData(true).then(function(){renderAll();}).catch(function(){renderAll();});
+}
+function submitTrueMoneyPremium(){
+  if(!cloud.user){openAuthModal("login");return;}
+  if(cloud.premiumBusy)return;
+  var input=document.getElementById("premiumGiftLink");
+  var giftLink=input?input.value.trim():"";
+  if(!giftLink){toast("กรุณาวางลิงก์ซองอั่งเปา",true);return;}
+  cloud.premiumBusy=true;renderCenter();
+  invokeFunction("premium-manual",{mode:"truemoney",giftLink:giftLink})
+    .then(finishManualPremium)
+    .catch(function(err){
+      cloud.premiumBusy=false;renderCenter();
+      toast("เปิด Premium ไม่สำเร็จ: "+cloudErrorText(err),true);
+    });
+}
+function submitSlipPremium(){
+  if(!cloud.user){openAuthModal("login");return;}
+  if(cloud.premiumBusy)return;
+  var input=document.getElementById("premiumSlipFile");
+  var file=input&&input.files?input.files[0]:null;
+  if(!file){toast("กรุณาเลือกรูปสลิป",true);return;}
+  if(file.size>5*1024*1024){toast("รูปสลิปต้องไม่เกิน 5MB",true);return;}
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)){toast("รองรับสลิป JPG, PNG หรือ WEBP",true);return;}
+  var form=new FormData();form.append("file",file);
+  cloud.premiumBusy=true;renderCenter();
+  invokeFunction("premium-manual",form)
+    .then(finishManualPremium)
+    .catch(function(err){
+      cloud.premiumBusy=false;renderCenter();
+      toast("ตรวจสลิปไม่สำเร็จ: "+cloudErrorText(err),true);
+    });
+}
+function startPremiumCheckout(plan){
+  if(!cloud.user){openAuthModal("login");return;}
+  if(cloud.premiumBusy)return;
+  cloud.premiumBusy=true;renderCenter();
+  invokeFunction("premium-checkout",{mode:"checkout",plan:plan}).then(function(data){
+    if(!data.url)throw new Error("ไม่ได้รับลิงก์ชำระเงินจาก Stripe");
+    location.href=data.url;
+  }).catch(function(err){
+    cloud.premiumBusy=false;renderCenter();
+    toast("เปิดหน้าชำระเงินไม่สำเร็จ: "+cloudErrorText(err),true);
+  });
+}
+function openPremiumPortal(mode){
+  if(!cloud.user){openAuthModal("login");return;}
+  if(cloud.premiumBusy)return;
+  cloud.premiumBusy=true;renderCenter();
+  invokeFunction("premium-checkout",{mode:mode}).then(function(data){
+    if(!data.url)throw new Error("ไม่ได้รับลิงก์จัดการการชำระเงิน");
+    location.href=data.url;
+  }).catch(function(err){
+    cloud.premiumBusy=false;renderCenter();
+    toast("เปิดหน้าจัดการการชำระเงินไม่สำเร็จ: "+cloudErrorText(err),true);
+  });
+}
 function checkProviderStatus(kind,announce){
   if(kind==="push"){
     if(!cloud.configured||!cloud.client){
@@ -4521,7 +4616,7 @@ function checkProviderStatus(kind,announce){
       return pc.configured;
     });
   }
-  var fn=kind==="ai"?"ai-assistant":"premium-checkout";
+  var fn=kind==="ai"?"ai-assistant":"premium-manual";
   if(!cloud.configured||!cloud.client){
     cloud.providerStatus[kind]="not-configured";
     if(announce)toast("ยังไม่ได้เชื่อม Supabase จึงตรวจ provider ไม่ได้",true);
@@ -4529,12 +4624,17 @@ function checkProviderStatus(kind,announce){
   }
   return invokeFunction(fn,{mode:"status"}).then(function(data){
     cloud.providerStatus[kind]=data.configured?"configured":"not-configured";
-    if(announce)toast(data.configured?"provider ตั้งค่าแล้ว":"provider ยังไม่ได้ตั้งค่าใน Supabase secrets",!data.configured);
+    if(kind==="premium"){
+      applyPremiumStatus(data);
+      invokeFunction("premium-checkout",{mode:"status"}).then(applyStripeStatus).catch(function(){cloud.stripeStatus=null;})
+        .then(function(){if(ui.view==="premium"||ui.view==="settings")renderCenter();});
+    }
+    if(announce)toast(data.configured?(kind==="premium"?"Premium พร้อมชำระเงิน 99 บาท":"AI พร้อมใช้งาน"):(kind==="premium"?"ยังเปิด Premium ไม่ได้":"ผู้ดูแลยังไม่ได้เชื่อม AI"),!data.configured);
     if(ui.view==="grok"||ui.view==="premium"||ui.view==="settings")renderCenter();
     return !!data.configured;
   }).catch(function(){
     cloud.providerStatus[kind]="not-configured";
-    if(announce)toast("ยังเรียก Edge Function ไม่ได้ อาจยังไม่ได้ deploy หรือยังไม่ได้ตั้งค่า provider",true);
+    if(announce)toast("ยังเรียก Edge Function ไม่ได้ อาจยังไม่ได้ deploy ฟังก์ชัน Premium",true);
     return false;
   });
 }
@@ -4565,7 +4665,7 @@ function applyHash(){
   ui.notFound=null;
   if(valid.indexOf(view)<0){
     ui.view="home";
-    ui.notFound={title:"ไม่พบหน้านี้",body:"ลิงก์นี้ไม่ตรงกับหน้าใดในเว็บฟีด standalone",view:"home",label:"กลับหน้าแรก"};
+    ui.notFound={title:"ไม่พบหน้านี้",body:"ลิงก์นี้ไม่ตรงกับหน้าใดในเว็บนี้",view:"home",label:"กลับหน้าแรก"};
   }else{
     ui.view=view;
     if(view==="post"){
@@ -4575,7 +4675,7 @@ function applyHash(){
     if(view==="profile"){
       ui.profileHandle=resolveHandle(arg||state.me.handle);
       if(ui.profileHandle!==state.me.handle&&!USERS[ui.profileHandle])
-        ui.notFound={title:"ไม่พบบัญชี",body:"บัญชี @"+ui.profileHandle+" ไม่มีอยู่ในเว็บตัวอย่างนี้",view:"explore",label:"ไปสำรวจ"};
+        ui.notFound={title:"ไม่พบบัญชี",body:"บัญชี @"+ui.profileHandle+" ไม่มีอยู่ในเว็บนี้",view:"explore",label:"ไปสำรวจ"};
     }
     if(view==="list"){
       ui.listId=arg;
@@ -4592,6 +4692,19 @@ function applyHash(){
       var convo=state.convos.filter(function(x){return x.id===arg;})[0];
       if(!convo)ui.notFound={title:"ไม่พบบทสนทนา",body:"บทสนทนานี้อาจถูกลบหรือลิงก์ไม่ถูกต้อง",view:"messages",label:"กลับไปข้อความ"};
       else{convo.msgs.forEach(function(m){if(m.from==="them")m.read=true;});save();}
+    }
+    if(view==="premium"&&queryPart){
+      try{
+        var premiumParams=new URLSearchParams(queryPart);
+        if(premiumParams.get("checkout")==="success"){
+          setTimeout(function(){
+            toast("Stripe รับการชำระเงินแล้ว กำลังยืนยันสิทธิ Premium");
+            checkProviderStatus("premium",false).then(function(){return pullCloudState(false);}).catch(function(){});
+          },300);
+        }else if(premiumParams.get("checkout")==="canceled"){
+          setTimeout(function(){toast("ยกเลิกการชำระเงินแล้ว ไม่มีการตัดเงิน");},300);
+        }
+      }catch(e){}
     }
     if(view==="explore"&&queryPart){
       try{

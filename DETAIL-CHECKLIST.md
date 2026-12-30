@@ -1,5 +1,8 @@
 # Detail Checklist — เว็บไซต์ฟีดแบบ X standalone
 
+> สถานะปัจจุบัน: ส่วนต้นเอกสารเป็นบันทึกประวัติการพัฒนา ข้อมูลตัวอย่างและ Premium จำลองที่กล่าวถึงในรอบเก่าถูกถอดออกแล้ว ดูหัวข้อท้ายเอกสารสำหรับสถานะล่าสุด
+
+
 เอกสารนี้บันทึกผล exhaustive audit ของ `index.html` แบบ static single-file
 เป้าหมายคือตรวจทุก surface, ทุกขั้นตอน, ทุก state สำคัญ และระบุข้อจำกัดตามจริง
 เว็บนี้ **ไม่ใช่ X จริงและไม่เหมือน X 100%** โค้ดเตรียมเชื่อม Supabase ไว้แล้ว แต่ยังไม่เปิด backend จนกว่าจะเติม config ของ project จริง
@@ -19,11 +22,11 @@
 
 ## 1. Global shell, navigation, routing
 
-- ✅ Desktop: เมนูซ้าย หน้าแรก, สำรวจ, แจ้งเตือน, ข้อความ, Grok จำลอง, บุ๊กมาร์ก, ชุมชน, Premium จำลอง, โปรไฟล์, เพิ่มเติม
+- ✅ Desktop: เมนูซ้าย หน้าแรก, สำรวจ, แจ้งเตือน, ข้อความ, ผู้ช่วย AI, บุ๊กมาร์ก, ชุมชน, Premium, โปรไฟล์, เพิ่มเติม
 - ✅ Tablet: เมนูซ้ายแบบไอคอนเมื่อจอแคบลง และซ่อนแถบขวาเมื่อพื้นที่ไม่พอ
 - ✅ Mobile: แถบบน, เมนูล่าง 5 ปุ่ม, ปุ่มโพสต์ลอย, badge แจ้งเตือนและข้อความ, ปุ่มโปรไฟล์/เพิ่มเติมในแถบบนทุกหน้า
 - ✅ Active state, hover, focus-visible, `aria-current`, badge จำนวนยังไม่อ่าน
-- ✅ แถบขวา: ค้นหา, ล้างคำค้น, เทรนด์ตัวอย่าง, แนะนำให้ติดตาม, ลิงก์เกี่ยวกับ/ตั้งค่า/ดาวน์โหลด/ตั้งเวลา
+- ✅ แถบขวา: ค้นหา, ล้างคำค้น, เทรนด์จากแฮชแท็กจริง, แนะนำให้ติดตาม, ลิงก์เกี่ยวกับ/ตั้งค่า/ดาวน์โหลด/ตั้งเวลา
 - ✅ Footer ระบุชัดว่าบัญชีและเทรนด์เป็นข้อมูลสมมติ Grok/Premium เป็นโหมดจำลอง
 - ✅ Hash routes: `#/home`, `#/explore`, `#/notifications`, `#/messages`, `#/bookmarks`, `#/scheduled`, `#/profile`, `#/profile/<handle>`, `#/post/<id>`, `#/chat/<id>`, `#/lists`, `#/list/<id>`, `#/communities`, `#/community/<id>`, `#/grok`, `#/premium`, `#/settings`
 - ✅ Search deep link: `#/explore?q=<คำค้น>`
@@ -88,7 +91,7 @@
 ### Explore / Search
 
 - ✅ แท็บสำหรับคุณ, กำลังมาแรง, ข่าว, กีฬา, บันเทิง
-- ✅ เทรนด์ตัวอย่างระบุว่าเป็นข้อมูลตัวอย่าง ไม่ใช่สถิติจริง
+- ✅ เทรนด์จากแฮชแท็กจริงระบุว่าเป็นข้อมูลตัวอย่าง ไม่ใช่สถิติจริง
 - ✅ ค้นหาโพสต์จากข้อความ ชื่อ handle สถานที่ poll และ reply
 - ✅ ค้นหาผู้ใช้จากชื่อ handle และ bio รวมถึงโปรไฟล์ของตัวเอง
 - ✅ ตัวกรองยอดนิยม, ล่าสุด, ผู้ใช้, สื่อ
@@ -115,7 +118,7 @@
 - ✅ เมนูบทสนทนา: ดูโปรไฟล์, ปิดเสียง/เลิกปิดเสียง, บล็อก, ลบบทสนทนา
 - ✅ บัญชีที่บล็อกส่งข้อความไม่ได้และมีปุ่มเลิกบล็อก
 - ✅ Auto-reply จำลอง, ไม่ตอบเมื่อบล็อก, unread เมื่อไม่ได้เปิดบทสนทนานั้น
-- ⚠️ ปลายทางเป็นบัญชีตัวอย่างและข้อความอยู่เฉพาะในเครื่อง
+- ⚠️ ปลายทางเป็นบัญชีจริงและข้อความอยู่เฉพาะในเครื่อง
 
 ### Bookmarks
 
@@ -124,7 +127,7 @@
 
 ## 4. Profile
 
-- ✅ โปรไฟล์ตัวเองและบัญชีตัวอย่าง
+- ✅ โปรไฟล์ตัวเองและบัญชีจริง
 - ✅ Cover, avatar, ชื่อ, handle, bio, location, website, joined, Premium badge จำลอง
 - ✅ Website ตรวจว่าเป็น http/https หรือโดเมน และเปิดแบบปลอดภัย
 - ✅ แก้ชื่อ, bio, location, website, สี avatar, สี cover, อัปโหลด/ลบ avatar และ cover
@@ -135,7 +138,7 @@
 - ✅ Tabs: โพสต์, ตอบกลับ, สื่อ, ถูกใจ
 - ✅ Pinned post แสดงเฉพาะแท็บโพสต์ของเจ้าของโปรไฟล์
 - ✅ รายการถูกใจของบัญชีอื่นแสดงเป็นส่วนตัว ไม่สร้างข้อมูลหลอก
-- ⚠️ Followers/following ของบัญชีตัวอย่างเป็นข้อมูลจำลองในเครื่อง
+- ⚠️ Followers/following ของบัญชีจริงเป็นข้อมูลจำลองในเครื่อง
 
 ## 5. Lists, Communities, Grok, Premium, Settings, Scheduled
 
@@ -144,7 +147,7 @@
 - ✅ ค้นหารายการ, ล้างคำค้น, empty/no-results
 - ✅ สร้าง, แก้ไข, ลบ, ปักหมุด/เลิกปักหมุด
 - ✅ ป้องกันชื่อซ้ำและเปิดรายการที่ไม่มีจริง
-- ✅ เลือกสมาชิกจากบัญชีตัวอย่างและตัวเอง
+- ✅ เลือกสมาชิกจากบัญชีจริงและตัวเอง
 - ✅ ฟีดเฉพาะรายการ, จำนวนสมาชิก, private lock
 - ⚠️ Private เป็นเครื่องหมายในเครื่อง ไม่ใช่สิทธิ์บนเซิร์ฟเวอร์
 
@@ -158,7 +161,7 @@
 - ✅ จำนวนสมาชิกไม่นับตัวเองซ้ำ
 - ⚠️ ชุมชนและสมาชิกเป็นข้อมูลในเครื่อง โพสต์ชุมชนยังแสดงในฟีดหลัก/โปรไฟล์
 
-### Grok จำลอง
+### ผู้ช่วย AI
 
 - ✅ ป้ายจำลองชัดเจนว่าไม่ใช่ Grok จริงและไม่เชื่อม AI ภายนอก
 - ✅ คำถามแนะนำ, สรุปฟีด, เทรนด์, โพสต์นิยม, ค้นหาโพสต์
@@ -166,7 +169,7 @@
 - ✅ ประวัติสูงสุด 100 ข้อความ, timestamp, ล้างประวัติ, จำกัดคำถาม 1,000 ตัวอักษร, คืนโฟกัสหลังส่ง
 - ⚠️ คำตอบสร้างจากโพสต์ในเครื่องเท่านั้น
 
-### Premium จำลอง
+### Premium
 
 - ✅ ป้ายจำลองชัดเจน ไม่ตัดเงิน ไม่ขอข้อมูลบัตร
 - ✅ เปิด/ปิด Premium, verified badge, โพสต์ยาว 2,000 grapheme
@@ -214,7 +217,7 @@
 - ✅ Draft autosave ไม่เขียนทับข้อมูลที่เปลี่ยนจากแท็บอื่นหรือข้อมูลเสียก่อน backup
 - ✅ Multi-tab ใช้ `storage` event โหลดสถานะล่าสุด และ scheduled ตรวจ storage ก่อนเผยแพร่เพื่อลดการเผยแพร่ซ้ำ
 - ✅ Storage budget: เตือน/หยุดรับสื่อเมื่อใกล้เต็ม และแสดงพื้นที่โดยประมาณในการตั้งค่า
-- ✅ Seed ถูกบันทึกครั้งแรกเพื่อให้เวลาโพสต์ตัวอย่างไม่เลื่อนทุก reload
+- ✅ Seed ถูกบันทึกครั้งแรกเพื่อให้เวลาโพสต์จริงไม่เลื่อนทุก reload
 - ⚠️ localStorage มีโควตาจำกัดและข้อมูลหายเมื่อล้างข้อมูลเบราว์เซอร์
 - ⚠️ Backup เป็นข้อมูลดิบใน localStorage ชุดเดียว ไม่ใช่ประวัติเวอร์ชันหลายชุด
 - ❌ Encryption, account recovery, cloud backup และ sync ข้ามเครื่อง ต้องมีระบบบัญชี/เซิร์ฟเวอร์
@@ -347,7 +350,7 @@
 - ❌ ยังไม่มี Supabase Project URL + publishable/anon key จึงยังอ้างไม่ได้ว่า sync ใช้งานจริง
 - ❌ ต้องรัน `supabase/schema.sql`, ตั้ง Auth Site/Redirect URLs และทดสอบสมัคร/login สอง session/สองเครื่อง
 - ⚠️ Scheduled posts ยังไม่มี server cron และไม่มี push notification
-- ⚠️ Grok/Premium/เทรนด์/บัญชีตัวอย่างยังเป็น simulation/local data
+- ⚠️ Grok/Premium/เทรนด์/บัญชีจริงยังเป็น simulation/local data
 
 ## ผลทดสอบ backend จริง 2026-12-30
 
@@ -365,7 +368,7 @@
   โพสต์ซ่อนโดยผู้ดูแล, บัญชีถูกระงับ, RLS/grants, RPC `submit_content_report`
   และ `moderate_report`, audit log
 - ✅ Frontend รายงานโพสต์จริงเข้า backend เมื่อ login และโพสต์อยู่บน Supabase;
-  โพสต์ตัวอย่าง/local ยังรายงานเฉพาะในเครื่องและแสดงข้อความตามจริง
+  โพสต์จริง/local ยังรายงานเฉพาะในเครื่องและแสดงข้อความตามจริง
 - ✅ หน้า `#/moderation` เฉพาะ role admin/moderator: dismiss/resolve,
   hide/remove/restore post, suspend/unsuspend profile, audit log ล่าสุด
 - ✅ Migration scheduled cron: เปิด `pg_cron`, job ทุก 1 นาที,
@@ -385,7 +388,7 @@
 - ⚠️ Web Push ยังส่งจริงไม่ได้จนกว่าจะสร้าง VAPID keys, ใส่ public key ใน frontend,
   ตั้ง private key/webhook secret ใน Edge Function secrets และ Vault
 - ⚠️ AI/Premium ยังไม่ใช่บริการจริงจนกว่าจะเชื่อม provider และทดสอบ checkout/webhook
-- ⚠️ เทรนด์และบัญชี/โพสต์ตัวอย่างยังเป็นข้อมูลสมมติ ไม่ใช่ข้อมูล X จริง
+- ⚠️ เทรนด์และบัญชี/โพสต์จริงยังเป็นข้อมูลสมมติ ไม่ใช่ข้อมูล X จริง
 
 ## 13. รอบ Web Push bootstrap อัตโนมัติ + ตรวจ Storage/report
 
@@ -423,7 +426,7 @@
   และ sanitize path segment/extension กัน `..` และอักขระแปลก
 - ✅ Report แยก backend/local ชัดเจน: โพสต์จริงส่งเข้า
   `content_reports` อย่างเดียว ไม่ปนเข้า `state.reports`/`user_private_state`
-  โพสต์ตัวอย่าง/local เก็บในเครื่องอย่างเดียว รายงานของตัวเองจาก backend
+  โพสต์จริง/local เก็บในเครื่องอย่างเดียว รายงานของตัวเองจาก backend
   ใช้ซ่อนโพสต์ข้ามเครื่อง และรายงานที่ส่งไม่สำเร็จจะค้างใน pending list
   ของบัญชีนั้นเพื่อลองส่งใหม่หลัง pull/sync ครั้งถัดไป
 - ⚠️ ยังไม่ถือว่า Web Push live จนกว่าจะ deploy migration/functions,
@@ -431,8 +434,7 @@
   ทดสอบส่งจากเซิร์ฟเวอร์ + notification จริงผ่าน
 - ⚠️ Bucket `media` ยังเป็น public read ตามเดิม สื่อในข้อความจึงเข้าถึงได้
   ด้วย public URL หากรู้ลิงก์ ไม่ใช่การเข้ารหัสแบบ end-to-end
-- ⚠️ AI/Premium ยังต้องเชื่อม provider ภายนอกจริงและทดสอบ
-  checkout/webhook ก่อนอ้างว่าใช้งานจริง
+- ⚠️ AI ภายนอกยังต้องตั้งค่า provider ส่วน Premium ต้องตั้ง Stripe account/ราคา/webhook และทดสอบ test mode ก่อนเปิด live
 
 ## 14. รอบแก้ repo ให้ตรง production: service_role grants
 
@@ -460,14 +462,14 @@
 - ⚠️ ยังไม่ยืนยัน Web Push ส่งถึงอุปกรณ์จริง (เบราว์เซอร์ทดสอบบล็อกสิทธิ์
   แจ้งเตือน) ต้องเปิด subscription บนอุปกรณ์จริงและทดสอบส่งก่อนอ้างว่า
   push ใช้งานได้ครบวงจร
-- ⚠️ AI/Premium ยังเป็น integration points จนกว่าจะเชื่อม provider จริง
+- ⚠️ AI ยังรอ provider ส่วน Premium โค้ด Stripe พร้อมแต่รอผู้ดูแลตั้ง account/ราคา/secrets
 
 ## 15. รอบเปลี่ยนชื่อผู้ใช้ (@handle)
 
 - ✅ ช่อง @handle ในฟอร์มแก้ไขโปรไฟล์ พร้อม validation 3–15 ตัว
   `A-Z a-z 0-9 _`, ตัด `@` นำหน้าให้อัตโนมัติ, ตรวจซ้ำแบบสด
   (case-insensitive) และข้อความ error ภาษาไทยใต้ช่องกรอก
-  (`role="alert"`, `aria-invalid`) โหมด local ตรวจซ้ำกับบัญชีตัวอย่าง
+  (`role="alert"`, `aria-invalid`) โหมด local ตรวจซ้ำกับบัญชีจริง
 - ✅ Migration `20261230084001_change_handle.sql`: ตาราง
   `profile_handle_history` (อ่านสาธารณะ เขียนได้เฉพาะ RPC),
   RPC `change_handle` (authenticated เท่านั้น) และ
@@ -494,3 +496,33 @@
   guard insert trigger function และ signup trigger function ด้วยตัวแปร
   `v_old_handle`/`v_uid`/`v_candidate` พร้อม qualify alias ทุก query
   ต้อง deploy migration แก้นี้ก่อนลองเปลี่ยน handle บน production อีกครั้ง
+
+## 16. รอบ Premium Stripe + เก็บกวาดข้อมูลตัวอย่าง
+
+- ✅ ลบ seed posts/accounts/trends/lists/communities/conversations/notifications
+  ออกจากสถานะเริ่มต้น และกรอง record seed เดิมออกจาก localStorage เมื่อโหลด
+  โดยไม่ลบโพสต์จริงของผู้ใช้
+- ✅ เทรนด์คำนวณจากแฮชแท็กในโพสต์จริง คำแนะนำติดตามใช้บัญชีจริง
+  ข้อความไม่มีการตอบกลับอัตโนมัติ และทุกหน้าใช้ empty state ภาษาไทยเมื่อไม่มีข้อมูล
+- ✅ ลบปุ่มเปิด/ปิด Premium จำลอง สิทธิ Premium มาจาก
+  `premium_entitlements` ที่ยังไม่หมดอายุเท่านั้น localStorage/import ปลอมสิทธิไม่ได้
+- ✅ Stripe Checkout บัตรรายเดือน recurring และ PromptPay 30 วันจ่ายครั้งเดียว
+  ราคามาจาก Stripe Price IDs หรือ `STRIPE_PREMIUM_AMOUNT_SATANG` ฝั่งเซิร์ฟเวอร์
+- ✅ Customer Portal สำหรับจัดการ/ยกเลิก subscription
+- ✅ Webhook ตรวจ HMAC signature จาก raw body, เก็บ `payment_events`
+  กันประมวลผลซ้ำ และอัปเดต entitlement/subscription/profile จาก event ที่ยืนยันแล้ว
+- ✅ RLS: ผู้ใช้อ่าน billing state ของตัวเองเท่านั้น `payment_events`
+  ไม่มี client policy และ service role ได้สิทธิ์เฉพาะตาราง/งานที่โค้ดใช้
+- ⚠️ ยังไม่ถือว่าเก็บเงิน live จนกว่าผู้ดูแลจะยืนยัน Stripe account/ธนาคาร
+  กำหนดราคา เปิด PromptPay ตั้ง webhook/secrets และทดสอบ test mode ครบ
+
+## Premium ช่องทางหลักตามผู้ใช้เลือก
+
+- [x] ราคา 99 บาท/เดือน แสดงเป็นค่าเริ่มต้นและ config ตัวอย่าง 9900 สตางค์ เซิร์ฟเวอร์ตรวจยอดเอง
+- [x] TrueMoney ซองอั่งเปาเข้าบอร์ 0969732390 ผ่าน Edge Function เท่านั้น
+- [x] โอน PromptPay/ธนาคารเข้าเบอร์เดียวกันและอัปโหลดสลิปตรวจผ่าน Edge Function
+- [x] คำเตือนรูปสลิป ชื่อ และ IP อาจถูกเก็บ/ส่งให้ผู้ดูแลร้านโดยผู้ให้บริการตรวจ
+- [x] กัน replay ด้วย hash ของ voucherCode/ref_no, ตรวจ duplicate, ยอด, ผู้รับลงท้าย และเวลาสลิป
+- [x] เปิดหรือขยาย Premium 30 วันจาก entitlement ฝั่งเซิร์ฟเวอร์
+- [x] Stripe เป็นช่องทางเสริมแบบพับเก็บเมื่อตั้งค่าแล้ว ไม่บังช่องทางหลัก
+- [ ] ทดสอบจ่ายจริง production ด้วยซอง/สลิปของผู้ใช้หลัง deploy

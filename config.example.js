@@ -10,5 +10,10 @@ window.XFEED_SUPABASE_CONFIG = {
   // (admin) กดตั้งค่า Web Push อัตโนมัติใน Settings ครั้งแรก ค่านี้เป็นเพียง
   // legacy fallback สำหรับ deployment ที่ตั้ง VAPID ผ่าน Edge Function
   // secrets เองเท่านั้น และใส่ได้เฉพาะ public key
-  vapidPublicKey: ""
+  vapidPublicKey: "",
+  // Premium ราคาเริ่มต้น 99 บาท/เดือน (9900 สตางค์) และเบอร์รับเงิน
+  // ตั้งจริงฝั่ง Edge Function env: PREMIUM_PRICE_SATANG=9900,
+  // PREMIUM_RECEIVER_PHONE=0969732390 เซิร์ฟเวอร์เป็นผู้ตรวจยอดเสมอ
+  premiumPriceSatang: 9900,
+  premiumReceiverPhone: "0969732390"
 };

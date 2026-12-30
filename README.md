@@ -47,12 +47,12 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - รายการ (Lists): ค้นหา สร้าง แก้ไข ลบ ปักหมุด เลือกสมาชิก (รวมตัวเอง) และดูฟีดเฉพาะรายการ
 - ชุมชน (Communities): ค้นหา สร้าง แก้ไข/ลบชุมชนของตัวเอง เข้าร่วม/ออก ดูสมาชิกและกฎ และโพสต์ในชุมชน
 - ตั้งเวลาโพสต์: เลือกวันเวลา ดูคิว แก้ไข ยกเลิก หรือโพสต์เลย โดยเก็บสื่อ โพล สถานที่ และการอ้างอิงไว้ครบ
-- การตั้งค่าการแสดงผล: ธีมดำ/สลัว/สว่าง สีเน้น ขนาดตัวอักษร ลดการเคลื่อนไหว และเล่นวิดีโอตัวอย่างอัตโนมัติ
+- การตั้งค่าการแสดงผล: ธีมดำ/สลัว/สว่าง สีเน้น ขนาดตัวอักษร ลดการเคลื่อนไหว และเล่นวิดีโออัตโนมัติ
 - ส่งออก/นำเข้าข้อมูลเป็น JSON พร้อมตรวจ schema, sanitize, สำรองข้อมูลก่อนแทนที่ และย้อนกลับเมื่อบันทึกไม่สำเร็จ
 - ลิงก์ตรงแบบ hash เช่น `#/post/<id>`, `#/profile/<handle>`, `#/chat/<id>`, `#/explore?q=<คำค้น>`, `#/settings` พร้อมหน้าไม่พบข้อมูลและจำตำแหน่งเลื่อนเมื่อย้อนกลับ
 - ซิงก์สถานะระหว่างแท็บของเบราว์เซอร์เดียวกันผ่าน `storage` event และเตือนเมื่อพื้นที่ข้อมูลใกล้เต็ม
 - รองรับคีย์บอร์ด โฟกัสในหน้าต่างโต้ตอบ ป้ายกำกับสำหรับโปรแกรมอ่านหน้าจอ และจอเล็กถึง 320px
-- Grok และ Premium เป็นโหมดจำลองในเว็บนี้เท่านั้น ไม่ใช่บริการจริงและไม่มีการตัดเงิน
+- ผู้ช่วย AI แสดงสถานะการเชื่อมต่อชัดเจน และ Premium ชำระผ่าน Stripe เมื่อผู้ดูแลเปิดใช้งาน
 
 ## ข้อจำกัดที่ควรรู้
 
@@ -64,8 +64,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - สื่อที่แนบถูกเก็บเป็น data URL ในเครื่อง จึงจำกัดขนาดไฟล์และงบพื้นที่รวมไว้เพื่อไม่ให้เกินโควตา
   ของเบราว์เซอร์ วิดีโอแนบได้เพียงชิ้นเดียวและไม่ผสมกับสื่ออื่น หากไฟล์ใหญ่เกิน เว็บจะแจ้งเตือนให้เลือกไฟล์เล็กลง
 - การเปิดหลายแท็บจะโหลดสถานะล่าสุดจากแท็บอื่น แต่ไม่ใช่การ sync ข้ามเครื่องหรือการแก้ไขพร้อมกันแบบเรียลไทม์
-- บัญชี โพสต์ตัวอย่าง ชุมชนตัวอย่าง และการตอบกลับอัตโนมัติเป็นข้อมูลสมมติในเครื่อง
-  ไม่เชื่อมกับบัญชี X จริง ไม่ส่งรายงานไป X และไม่ใช่ Grok/Premium จริง
+- ฟีด เทรนด์ คำแนะนำติดตาม ชุมชน และข้อความใช้ข้อมูลจริงจากบัญชีในเว็บ ไม่มีโพสต์/บัญชี/เทรนด์ตัวอย่างปนอยู่
 - เว็บใช้ไอคอน SVG และภาพนามธรรมที่สร้างในไฟล์ ไม่ใช้โลโก้ X จริง ภาพบุคคลจริง หรือสื่อภายนอก
 
 ## ระบบบัญชีและ sync ข้ามเครื่อง (Supabase)
@@ -81,7 +80,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - sync notifications, messages ระหว่างผู้ใช้จริง, lists, communities, scheduled posts, draft, muted/blocked/reports ผ่านตาราง/private state
 - อัปโหลด avatar/cover/media ไป Supabase Storage เมื่อ sync
 - Realtime subscription สำหรับโพสต์ โปรไฟล์ ปฏิสัมพันธ์ ข้อความ การแจ้งเตือน และการตั้งค่า
-- ถ้ามีโพสต์ของตัวเองใน localStorage เดิม เว็บจะถามก่อนอัปโหลดขึ้นบัญชี และไม่ upload โพสต์ตัวอย่าง
+- ถ้ามีโพสต์ของตัวเองใน localStorage เดิม เว็บจะถามก่อนอัปโหลดขึ้นบัญชี 
 
 ### เปิดใช้งาน
 
@@ -102,7 +101,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 ### ข้อจำกัดของ backend เวอร์ชันเตรียมเชื่อม
 
 - Scheduled cron/moderation/push/provider code เพิ่มแล้ว แต่ต้อง deploy และยืนยันบน Supabase จริงก่อนอ้างว่า production ทำงาน
-- Grok/Premium ยังเป็น simulation จนกว่าจะเชื่อม AI/payment provider; เทรนด์และบัญชี/โพสต์ตัวอย่างยังเป็น local data
+- AI ภายนอกยังต้องตั้งค่า provider ส่วน Premium ใช้ Stripe checkout/webhook เมื่อผู้ดูแลตั้งค่าราคาและ secrets แล้ว
 - Report โพสต์จริงเข้า moderation backend แล้ว ส่วน block/mute ยังเป็นค่าของบัญชีผู้ใช้
 
 ## สถานะ backend ปัจจุบัน
@@ -133,10 +132,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   notification trigger + cron ทุก 1 นาทีอ่าน URL/secret จาก private config
   ตอน runtime แล้วเรียก `send-push` ผ่าน `pg_net` โดย outbox claim แบบ
   atomic กันส่งซ้ำและมี retry/backoff
-- **AI/Premium integration points**: Edge Function `ai-assistant`
-  (OpenAI-compatible) และ `premium-checkout` ตรวจสถานะ provider ได้
-  แต่ยังไม่มี AI/payment secret จึงยังเป็นผู้ช่วยในเครื่อง/Premium จำลอง
-  และไม่มีการเรียกเก็บเงินจริง
+- **AI/Premium**: Edge Function `ai-assistant` (OpenAI-compatible) แสดงสถานะชัดเจน ส่วน Premium ใช้ Stripe Checkout: บัตรเป็นรายเดือนต่ออายุอัตโนมัติ PromptPay เป็นแพ็ก 30 วันจ่ายครั้งเดียว และเปิดสิทธิเฉพาะหลัง webhook ยืนยันการจ่าย
 - **Storage**: migration สร้าง policy แยก bucket `avatars`/`covers`/`media`
   อ่านสาธารณะ เขียนเฉพาะโฟลเดอร์ `<auth.uid()>/...` พร้อม file size/MIME limits
 - **service_role grants แบบแคบที่สุด**: migration
@@ -145,7 +141,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   `push_subscriptions`, `select/update` บน `push_outbox` และ execute RPC
   private config/bootstrap/claim outbox) เพราะ service role ข้าม RLS
   แต่ยังต้องมี table privilege ไม่งั้นเจอ `permission denied for table`
-  ส่วน `ai-assistant`/`premium-checkout` ไม่ใช้ service role แตะตาราง
+  ส่วน `ai-assistant` ไม่ใช้ service role แตะตาราง ส่วน Premium ใช้ service role แบบแคบตาม migration Stripe
   moderation RPC เป็น security definer สำหรับ authenticated และ cron
   รันด้วยเจ้าของ job จึงไม่ต้อง grant เพิ่ม
 - **สถานะ production**: Web Push bootstrap บนเซิร์ฟเวอร์สำเร็จและล็อกแล้ว
@@ -173,4 +169,30 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   และผู้อื่นสมัคร/เปลี่ยนมาใช้ handle เดิมไม่ได้ เจ้าของเดิมเปลี่ยนกลับได้
 - Migration `20261230084700_fix_change_handle_ambiguity.sql` แก้ production error `column reference "old_handle" is ambiguous` โดยเปลี่ยนตัวแปร PL/pgSQL เป็นชื่อ `v_old_handle`/`v_uid` และ qualify คอลัมน์ด้วย alias ทุกจุด ต้อง deploy migration นี้ทับฟังก์ชันเดิมก่อนเปลี่ยน handle บน production
 - โหมด local (ไม่ login) เปลี่ยน handle ในเครื่องได้เช่นกัน โดยตรวจซ้ำกับ
-  บัญชีตัวอย่างและอัปเดตโพสต์/reply/list/บทสนทนาในเครื่องให้ตรงกัน
+  บัญชีจริงที่โหลดมาและอัปเดตโพสต์/reply/list/บทสนทนาในเครื่องให้ตรงกัน
+
+## Premium จ่ายเงินจริงด้วย Stripe
+
+- **บัตรเครดิต/เดบิต**: Stripe Checkout แบบ subscription รายเดือน THB ต่ออายุอัตโนมัติ จัดการ/ยกเลิกผ่าน Stripe Customer Portal
+- **PromptPay**: Stripe Checkout แบบจ่ายครั้งเดียว ได้ Premium 30 วัน ไม่ต่ออายุอัตโนมัติ เพราะ PromptPay บันทึกวิธีจ่ายหรือตัดซ้ำอัตโนมัติไม่ได้
+- ราคาไม่ได้ hardcode ในเว็บ ผู้ดูแลกำหนดด้วย Stripe Price IDs หรือ `STRIPE_PREMIUM_AMOUNT_SATANG` ใน Edge Function secrets
+- สิทธิ Premium เก็บใน `premium_entitlements` และเปิดเฉพาะหลัง `stripe-webhook` ตรวจลายเซ็น Stripe จาก raw body สำเร็จ การกลับมาที่หน้า success อย่างเดียวไม่เปิดสิทธิ
+- ตาราง `premium_customers`, `premium_subscriptions`, `premium_checkout_sessions`, `premium_entitlements`, `payment_events` มี RLS และ idempotency สำหรับ webhook ที่ส่งซ้ำ
+- Secrets ที่ต้องตั้งใน Supabase Edge Functions เท่านั้น: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (รายเดือน), `STRIPE_PROMPTPAY_PRICE_ID` (ครั้งเดียว) หรือใช้ `STRIPE_PREMIUM_AMOUNT_SATANG` แทน Price IDs และตั้ง `XFEED_SITE_URL` เป็น URL เว็บจริง ห้ามส่ง secret ในแชตหรือใส่ใน repo/frontend
+
+ขั้นตอน Stripe Dashboard และ webhook อยู่ใน [`supabase/README.md`](supabase/README.md) หัวข้อ Premium/payment
+
+## เก็บกวาดข้อมูลตัวอย่าง
+
+เว็บไม่สร้างโพสต์ บัญชี เทรนด์ ชุมชน รายการ ข้อความ หรือการตอบกลับตัวอย่างอีกต่อไป ข้อมูล seed เดิมในเบราว์เซอร์จะถูกกรองออกเมื่อโหลดสถานะ ส่วนข้อมูลจริงของผู้ใช้ยังอยู่ เมื่อยังไม่มีข้อมูล หน้า Home/Explore/Messages/Lists/Communities จะแสดง empty state ภาษาไทยแทนข้อมูลสมมติ
+
+## Premium 99 บาท: TrueMoney และสลิปโอน (ช่องทางหลัก)
+
+- ราคาเริ่มต้น **99 บาท / 30 วัน** (`PREMIUM_PRICE_SATANG=9900`) เซิร์ฟเวอร์ตรวจยอดเอง ไม่เชื่อราคาจาก browser
+- เบอร์รับเงิน `0969732390` (`PREMIUM_RECEIVER_PHONE`)
+- TrueMoney: ผู้ใช้วางลิงก์ซองอั่งเปา Edge Function `premium-manual` เรียก `https://foryou.xworms.xyz/api.php` ฝั่งเซิร์ฟเวอร์เท่านั้น เก็บเฉพาะ SHA-256 hash ของ voucher code กันใช้ซ้ำ ไม่ log ลิงก์หรือชื่อ
+- โอน PromptPay/ธนาคาร: อัปโหลดสลิป JPG/PNG/WEBP ไม่เกิน 5MB Edge Function ส่งต่อไป `https://slip.x-plan.xyz/api/verify` ตรวจยอดอย่างน้อย 99 บาท duplicate, ref_no ไม่เคยใช้, ผู้รับลงท้ายตรงเบอร์ และเวลาไม่เกิน 1 เดือน เก็บเฉพาะ hash ของ ref_no ไม่เก็บรูปสลิปหรือชื่อผู้โอน
+- คำเตือนใน UI: รูปสลิป ชื่อ และ IP อาจถูกเก็บหรือส่งให้ผู้ดูแลร้านโดยผู้ให้บริการตรวจสลิป
+- สำเร็จแล้วเปิด Premium 30 วัน หากมีสิทธิ์เดิมอยู่จะต่อจากวันหมดอายุเดิม
+- Stripe ยังเป็นช่องทางเสริมแบบพับเก็บใน UI เมื่อผู้ดูแลตั้งค่าแล้วเท่านั้น บัตรเป็นรายเดือน recurring ส่วน PromptPay ผ่าน Stripe เป็น 30 วันจ่ายครั้งเดียว
+- ตัวเลือก env เพิ่มเติมสำหรับสลิป: `PREMIUM_EXPECTED_RECEIVER_NAME`, `PREMIUM_EXPECTED_BANK_CODE`, `PREMIUM_EXPECTED_ACCOUNT_NO` หากต้องการให้ผู้ให้บริการตรวจชื่อ/บัญชีผู้รับเข้มขึ้น
