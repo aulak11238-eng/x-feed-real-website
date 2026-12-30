@@ -179,10 +179,11 @@ Migration ใหม่:
 | `20261230070003_web_push.sql` | push subscriptions/outbox, `pg_net` + Vault webhook แบบ optional |
 | `20261230070004_storage_policies.sql` | Storage policies แยก bucket + limits/MIME |
 | `20261230071401_push_bootstrap.sql` | ตาราง private `app_private_config`, RPC public/private config, bootstrap แบบล็อกครั้งแรก, claim subscription/outbox, trigger+cron เรียก `send-push` โดยไม่ฝัง secret |
+| `20261230072700_service_role_grants.sql` | grant สิทธิ์ `service_role` แบบแคบที่สุดให้ Edge Functions (ดูหัวข้อถัดไป) |
 
 หลัง push ขึ้น `main` ให้ตรวจใน Dashboard:
 
-1. **Database → Migrations** ว่า migration 4 ไฟล์ apply สำเร็จ
+1. **Database → Migrations** ว่า migration ทุกไฟล์ในตารางข้างบน apply สำเร็จ
 2. **Database → Cron** มี job `xfeed-publish-scheduled-posts` schedule `* * * * *`
    และ run ล่าสุดไม่ error
 3. **Storage → Policies** เห็น policy แยก `avatars_*`, `covers_*`, `media_*`
@@ -190,6 +191,36 @@ Migration ใหม่:
 4. **Edge Functions** มี `send-push`, `push-bootstrap`, `ai-assistant`, `premium-checkout`
    ถ้า GitHub integration ไม่ deploy functions ให้ deploy ผ่าน Dashboard/CLI
    อย่าถือว่าไฟล์ใน repo = function live จนกว่าจะเห็นใน Dashboard
+
+### สิทธิ์ service_role ของ Edge Functions (สำคัญ)
+
+service role ข้าม RLS ได้ แต่ยังต้องมี table privilege จึงจะอ่าน/เขียนตาราง
+ผ่าน Data API ได้ ถ้า migration ไม่ grant จะเจอ
+`permission denied for table ...` ตอน Edge Function ทำงานจริง
+(เกิดจริงบน production ตอน Web Push bootstrap ต้องรัน grant เฉพาะหน้า
+ใน SQL Editor ก่อนจึงผ่าน) migration
+`20261230072700_service_role_grants.sql` บันทึกสิทธิ์ที่จำเป็นลง repo แล้ว
+โดยตรวจทุก caller และให้แคบที่สุด:
+
+- `select` บน `public.user_roles` สำหรับ `isAdmin()` ใน
+  `push-bootstrap`/`send-push`
+- `select, update, delete` บน `public.push_subscriptions` สำหรับ
+  `send-push` อ่าน subscription ประทับเวลาสำเร็จ/ล้มเหลว และลบ endpoint
+  ที่หมดอายุ (404/410)
+- `select, update` บน `public.push_outbox` สำหรับประทับสถานะ/backoff
+  หลัง claim แถวผ่าน RPC
+- `execute` RPC `get_push_private_config()`,
+  `store_push_bootstrap(...)`, `claim_push_outbox(...)`
+  (re-assert จาก migration bootstrap ให้เป็น checklist เดียว)
+
+สิทธิ์ที่จงใจไม่ให้: insert เข้า `push_subscriptions`/`push_outbox` และ
+delete จาก `push_outbox` เพราะไม่มีโค้ด service role ใช้ migration
+จึง revoke สิทธิ์ส่วนเกินจาก grant ฉุกเฉินบน production ออกเมื่อ apply ส่วน `ai-assistant`/`premium-checkout`
+ไม่ใช้ service role แตะตาราง moderation RPC เป็น security definer
+สำหรับ authenticated และ pg_cron/trigger รันด้วยเจ้าของ job
+จึงไม่ต้อง grant เพิ่ม ตาราง `app_private_config` มี grant ให้
+service role อยู่แล้วจาก migration bootstrap สำหรับการ rotate คีย์
+โดยผู้ดูแล ส่วน Edge Functions เข้าถึงผ่าน RPC เท่านั้น
 
 ### แต่งตั้งผู้ดูแลคนแรก
 
