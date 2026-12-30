@@ -167,3 +167,76 @@
   `drop table` ตารางในข้อ 6 ตามลำดับย้อน (ตารางลูกก่อนตารางแม่)
   และลบ bucket ใน Storage — ทำเฉพาะเมื่อแน่ใจว่าไม่ใช้ข้อมูลแล้ว
   เพราะลบแล้วกู้คืนไม่ได้
+
+## 10) ตั้งค่าหลัง deploy รอบ cron/moderation/push
+
+Migration ใหม่:
+
+| ไฟล์ | เนื้อหา |
+|---|---|
+| `20261230070001_moderation_backend.sql` | roles/reports/audit, hidden/suspended, RLS/grants/RPC |
+| `20261230070002_scheduled_cron.sql` | `pg_cron` ทุก 1 นาที, publish แบบ idempotent |
+| `20261230070003_web_push.sql` | push subscriptions/outbox, `pg_net` + Vault webhook แบบ optional |
+| `20261230070004_storage_policies.sql` | Storage policies แยก bucket + limits/MIME |
+
+หลัง push ขึ้น `main` ให้ตรวจใน Dashboard:
+
+1. **Database → Migrations** ว่า migration 4 ไฟล์ apply สำเร็จ
+2. **Database → Cron** มี job `xfeed-publish-scheduled-posts` schedule `* * * * *`
+   และ run ล่าสุดไม่ error
+3. **Storage → Policies** เห็น policy แยก `avatars_*`, `covers_*`, `media_*`
+   (public read + insert/update/delete เฉพาะโฟลเดอร์เจ้าของ)
+4. **Edge Functions** มี `send-push`, `ai-assistant`, `premium-checkout`
+   ถ้า GitHub integration ไม่ deploy functions ให้ deploy ผ่าน Dashboard/CLI
+   อย่าถือว่าไฟล์ใน repo = function live จนกว่าจะเห็นใน Dashboard
+
+### แต่งตั้งผู้ดูแลคนแรก
+
+หน้าเว็บยกสิทธิ์ให้ตัวเองไม่ได้ ให้ผู้ดูแล project รัน SQL ใน Dashboard
+โดยแทน UUID ด้วย UUID จริงจาก **Authentication → Users**:
+
+```sql
+insert into public.user_roles (user_id, role)
+values ('<USER_UUID>', 'admin')
+on conflict (user_id, role) do nothing;
+```
+
+จากนั้น logout/login หรือกดดึงข้อมูลล่าสุด แล้วเปิด `#/moderation`
+
+### เปิด Web Push จริง
+
+1. สร้างคู่ VAPID key นอก repo (เช่นเครื่องมือ Web Push ที่เชื่อถือได้)
+2. ใส่เฉพาะ **public key** ใน `window.XFEED_SUPABASE_CONFIG.vapidPublicKey`
+   ที่ต้น `index.html`
+3. ใน **Edge Functions → Secrets** ตั้ง:
+   - `VAPID_PUBLIC_KEY`
+   - `VAPID_PRIVATE_KEY`
+   - `VAPID_SUBJECT` เช่น `mailto:admin@example.com`
+   - `PUSH_WEBHOOK_SECRET` เป็นค่าสุ่มยาวที่สร้างเอง
+4. เก็บ URL/secret สำหรับ trigger อัตโนมัติใน Vault ด้วยชื่อ:
+   - `xfeed_push_function_url` = URL ของ Edge Function `send-push`
+   - `xfeed_push_webhook_secret` = ค่าเดียวกับ `PUSH_WEBHOOK_SECRET`
+5. เปิดเว็บแบบ HTTPS, login, ไป Settings → เปิด Web Push → ทดสอบส่งจากเซิร์ฟเวอร์
+6. บน iPhone/iPad ต้อง Add to Home Screen/ติดตั้ง PWA ก่อน Web Push จึงทำงาน
+
+ถ้ายังไม่ตั้งค่าข้างต้น notification จะเข้า `push_outbox` รอไว้ แต่ยังไม่ส่งถึงอุปกรณ์
+
+### เปิด AI provider จริง
+
+ตั้ง Edge Function secrets:
+
+- `AI_PROVIDER_URL` เช่น base URL แบบ OpenAI-compatible
+- `AI_API_KEY`
+- `AI_MODEL`
+
+แล้วกด “ตรวจสถานะ AI provider” ในหน้า Grok/ผู้ช่วย ถ้าสถานะ configured
+คำถามจะส่งผ่าน Edge Function ไม่ส่ง API key ไป frontend
+ผู้ช่วยนี้ยังไม่ใช่ Grok/X อย่างเป็นทางการ
+
+### Premium/payment
+
+`premium-checkout` เป็นจุดเชื่อมและตัวตรวจสถานะเท่านั้น ยังไม่สร้าง checkout
+และไม่ตัดเงิน การเปิดใช้จริงต้องเลือก provider ก่อน แล้ว implement
+checkout session + webhook ยืนยันการจ่าย + อัปเดต `profiles.premium`
+ฝั่งเซิร์ฟเวอร์ พร้อม secrets `PAYMENT_PROVIDER`, `PAYMENT_SECRET_KEY`,
+`PAYMENT_PRICE_ID`
