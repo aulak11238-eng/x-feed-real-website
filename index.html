@@ -774,7 +774,20 @@ function fmtDateTime(ts){
   return dt.toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"})+" เวลา "+
     dt.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+(tz?" ("+tz+")":"");
 }
+var handleAliases={};
+function resolveHandle(handle){
+  if(!handle)return handle;
+  if(handle==="me"||handle===state.me.handle)return state.me.handle;
+  var lower=String(handle).toLowerCase();
+  if(handleAliases[lower])return handleAliases[lower];
+  if(USERS[handle])return handle;
+  if(lower===state.me.handle.toLowerCase())return state.me.handle;
+  var keys=Object.keys(USERS);
+  for(var i=0;i<keys.length;i++)if(keys[i].toLowerCase()===lower)return keys[i];
+  return handle;
+}
 function getUser(handle){
+  handle=resolveHandle(handle);
   if(handle===state.me.handle||handle==="me"){
     return {name:state.me.name,handle:state.me.handle,hue:state.me.hue,avatar:state.me.avatar,
       verified:state.me.premium,bio:state.me.bio,followers:128,mine:true,location:state.me.location,website:state.me.website};
@@ -2162,13 +2175,15 @@ function captureEdit(){
   if(!editTmp) return;
   var n=document.getElementById("editName"), b=document.getElementById("editBio");
   var loc=document.getElementById("editLocation"), web=document.getElementById("editWebsite");
+  var hd=document.getElementById("editHandle");
+  if(hd) editTmp.handle=hd.value;
   if(n) editTmp.name=n.value;
   if(b) editTmp.bio=b.value;
   if(loc) editTmp.location=loc.value;
   if(web) editTmp.website=web.value;
 }
 function openEditProfile(){
-  if(!editTmp)editTmp={name:state.me.name,bio:state.me.bio,hue:state.me.hue,coverHue:state.me.coverHue,location:state.me.location||"",website:state.me.website||"",avatar:state.me.avatar,coverImg:state.me.coverImg};
+  if(!editTmp)editTmp={name:state.me.name,handle:state.me.handle,bio:state.me.bio,hue:state.me.hue,coverHue:state.me.coverHue,location:state.me.location||"",website:state.me.website||"",avatar:state.me.avatar,coverImg:state.me.coverImg};
   var me=Object.assign({},getUser(state.me.handle),{avatar:editTmp.avatar});
   var hues=HUES.map(function(h){
     return '<button class="hue-dot'+(editTmp.hue===h?" on":"")+'" data-act="hue-pick" data-hue="'+h+'" aria-label="สีโปรไฟล์ '+h+'" aria-pressed="'+(editTmp.hue===h)+'" '
@@ -2187,6 +2202,7 @@ function openEditProfile(){
     +'</div></div>'
     +'<div class="field"><label>สีโปรไฟล์ (เมื่อไม่มีรูป)</label><div class="hue-row">'+hues+'</div></div>'
     +'<div class="field"><label for="editName">ชื่อ</label><input type="text" id="editName" maxlength="50" value="'+esc(editTmp.name)+'"></div>'
+    +'<div class="field"><label for="editHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="editHandle" maxlength="15" value="'+esc(editTmp.handle||state.me.handle)+'" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="editHandleHint editHandleError"><p id="editHandleHint" style="color:var(--dim);font-size:13px;margin:6px 0 0">ใช้ 3–15 ตัว A-Z, a-z, 0-9 และ _ เท่านั้น ต้องไม่ซ้ำกับผู้อื่น ลิงก์โปรไฟล์และ @mention เดิมจะยังเปิดมาที่บัญชีนี้</p><p id="editHandleError" role="alert" aria-live="polite" style="color:#f4212e;font-size:13px;margin:6px 0 0;min-height:1em"></p></div>'
     +'<div class="field"><label for="editBio">ประวัติ</label><textarea id="editBio" maxlength="160">'+esc(editTmp.bio)+'</textarea></div>'
     +'<div class="field"><label for="editLocation">สถานที่</label><input type="text" id="editLocation" maxlength="30" value="'+esc(editTmp.location||"")+'"></div>'
     +'<div class="field"><label for="editWebsite">เว็บไซต์</label><input type="text" id="editWebsite" maxlength="100" placeholder="example.com" value="'+esc(editTmp.website||"")+'"></div>'
@@ -2194,8 +2210,125 @@ function openEditProfile(){
     +'<button class="btn-ghost" data-act="edit-cover">อัปโหลดภาพปก</button>'
     +(editTmp.coverImg?'<button class="btn-ghost" data-act="edit-cover-remove">ใช้ภาพไล่สีแทน</button>':"")
     +'</div><div class="hue-row" style="margin-top:12px">'+coverHues+'</div></div>'
-    +'<p style="color:var(--dim);font-size:13px">ชื่อผู้ใช้ @'+esc(state.me.handle)+' • รูปที่อัปโหลดจะถูกย่อขนาดและเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</p>'
+    +'<p style="color:var(--dim);font-size:13px">รูปที่อัปโหลดจะถูกย่อขนาดก่อนบันทึก'+(cloud.user?' และ sync ผ่าน Supabase':' และเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น')+'</p>'
     +'</div>');
+}
+var editSaving=false, handleCheckTimer=null, handleCheckSeq=0;
+function handleFormatError(handle){
+  if(!handle)return "กรุณาใส่ชื่อผู้ใช้ (@handle)";
+  if(handle.length<3||handle.length>15)return "@handle ต้องมี 3–15 ตัวอักษร";
+  if(!/^[A-Za-z0-9_]+$/.test(handle))return "@handle ใช้ได้เฉพาะ A-Z, a-z, 0-9 และ _ เท่านั้น";
+  return "";
+}
+function setEditHandleError(msg){
+  var el=document.getElementById("editHandleError");
+  if(el)el.textContent=msg||"";
+  var input=document.getElementById("editHandle");
+  if(input)input.setAttribute("aria-invalid",msg?"true":"false");
+}
+function localHandleTaken(handle){
+  var lower=handle.toLowerCase();
+  if(lower===state.me.handle.toLowerCase())return false;
+  if(handleAliases[lower]&&handleAliases[lower]!==state.me.handle)return true;
+  return Object.keys(USERS).some(function(k){return k.toLowerCase()===lower;});
+}
+function checkEditHandleLive(){
+  var input=document.getElementById("editHandle");
+  if(!input)return;
+  var handle=input.value.trim().replace(/^@/,"");
+  var err=handleFormatError(handle);
+  if(err){setEditHandleError(err);return;}
+  if(handle===state.me.handle){setEditHandleError("");return;}
+  if(localHandleTaken(handle)){setEditHandleError("@"+handle+" ถูกใช้แล้ว กรุณาเลือกชื่ออื่น");return;}
+  setEditHandleError("");
+  if(!cloud.client||!cloud.user)return;
+  var seq=++handleCheckSeq;
+  if(handleCheckTimer)clearTimeout(handleCheckTimer);
+  handleCheckTimer=setTimeout(function(){
+    cloud.client.rpc("check_handle_availability",{p_handle:handle}).then(function(result){
+      if(seq!==handleCheckSeq)return;
+      var cur=document.getElementById("editHandle");
+      if(!cur||cur.value.trim().replace(/^@/,"")!==handle)return;
+      if(result.error)return;
+      if(result.data==="taken")setEditHandleError("@"+handle+" ถูกใช้แล้ว กรุณาเลือกชื่ออื่น");
+      else if(result.data==="invalid")setEditHandleError(handleFormatError(handle));
+      else setEditHandleError("");
+    }).catch(function(){});
+  },350);
+}
+function renameLocalHandle(oldHandle,newHandle){
+  if(!oldHandle||oldHandle===newHandle)return;
+  var lower=oldHandle.toLowerCase();
+  function swap(h){return h&&String(h).toLowerCase()===lower?newHandle:h;}
+  state.posts.forEach(function(post){
+    post.handle=swap(post.handle);
+    (post.replies||[]).forEach(function(r){r.handle=swap(r.handle);});
+  });
+  state.scheduled.forEach(function(x){x.handle=swap(x.handle);});
+  state.lists.forEach(function(l){l.members=(l.members||[]).map(swap);});
+  state.convos.forEach(function(c){c.handle=swap(c.handle);});
+  state.notifs.forEach(function(n){n.handle=swap(n.handle);});
+  state.reports.forEach(function(r){r.handle=swap(r.handle);});
+  state.me.following=state.me.following.map(swap);
+  handleAliases[lower]=newHandle;
+  Object.keys(USERS).forEach(function(k){if(k.toLowerCase()===lower)delete USERS[k];});
+  if(ui.profileHandle&&ui.profileHandle.toLowerCase()===lower)ui.profileHandle=newHandle;
+}
+function handleChangeErrorText(err){
+  var msg=err&&err.message?String(err.message):String(err||"");
+  if(msg.indexOf("handle_taken")>=0||/duplicate key|unique/i.test(msg))return "ชื่อผู้ใช้ (@handle) นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น";
+  if(msg.indexOf("handle_invalid")>=0)return "@handle ต้องมี 3–15 ตัว ใช้ A-Z, a-z, 0-9 และ _ เท่านั้น";
+  if(msg.indexOf("not_authenticated")>=0)return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง";
+  if(msg.indexOf("profile_not_found")>=0)return "ไม่พบโปรไฟล์บนเซิร์ฟเวอร์ กรุณา sync หรือเข้าสู่ระบบใหม่";
+  if(/function.*change_handle|schema cache/i.test(msg))return "เซิร์ฟเวอร์ยังไม่มีฟีเจอร์เปลี่ยน @handle กรุณา deploy migration ล่าสุดก่อน";
+  return cloudErrorText(err);
+}
+function saveEditProfile(){
+  if(editSaving||!editTmp)return;
+  captureEdit();
+  var nm=(editTmp.name||"").trim();
+  if(!nm){toast("กรุณาใส่ชื่อ",true);return;}
+  var website=(editTmp.website||"").trim();
+  if(website&&!safeWebsite(website)){toast("เว็บไซต์ไม่ถูกต้อง กรุณาใส่โดเมนหรือ URL http/https",true);return;}
+  var newHandle=(editTmp.handle||"").trim().replace(/^@/,"");
+  var herr=handleFormatError(newHandle);
+  if(herr){setEditHandleError(herr);toast(herr,true);return;}
+  var oldHandle=state.me.handle;
+  var handleChanged=newHandle!==oldHandle;
+  if(handleChanged&&localHandleTaken(newHandle)){
+    var takenMsg="@"+newHandle+" ถูกใช้แล้ว กรุณาเลือกชื่ออื่น";
+    setEditHandleError(takenMsg);toast(takenMsg,true);return;
+  }
+  function applyProfile(){
+    state.me.name=nm;state.me.bio=(editTmp.bio||"").trim();
+    state.me.location=(editTmp.location||"").trim();state.me.website=website;
+    state.me.hue=editTmp.hue;state.me.coverHue=editTmp.coverHue;state.me.avatar=editTmp.avatar;state.me.coverImg=editTmp.coverImg;
+    if(handleChanged){renameLocalHandle(oldHandle,newHandle);state.me.handle=newHandle;}
+    editTmp=null;editSaving=false;
+    save();closeModal();renderAll();
+    toast(handleChanged?"เปลี่ยนชื่อผู้ใช้เป็น @"+newHandle+" แล้ว":"บันทึกโปรไฟล์แล้ว");
+  }
+  if(!handleChanged||!cloud.client||!cloud.user){applyProfile();return;}
+  editSaving=true;
+  var btn=document.querySelector('[data-act="edit-save"]');
+  if(btn){btn.disabled=true;btn.textContent="กำลังบันทึก…";}
+  cloud.client.rpc("change_handle",{p_new_handle:newHandle}).then(function(result){
+    if(result.error)throw result.error;
+    if(result.data){
+      cloud.profile=result.data;
+      cloud.profilesById[result.data.id]=result.data;
+      delete cloud.profilesByHandle[oldHandle];
+      cloud.profilesByHandle[result.data.handle]=result.data;
+      newHandle=result.data.handle;
+    }
+    applyProfile();
+    return pushCloudState(false).then(function(){return pullCloudState(false);}).catch(function(){});
+  }).catch(function(err){
+    editSaving=false;
+    if(btn){btn.disabled=false;btn.textContent="บันทึก";}
+    var msg=handleChangeErrorText(err);
+    setEditHandleError(msg);toast(msg,true);
+  });
 }
 function openAbout(){
   openModal(modalHead("เกี่ยวกับเว็บนี้")+'<div class="m-body">'
@@ -2647,17 +2780,7 @@ document.addEventListener("click", function(ev){
     case "edit-cover-remove": captureEdit();if(editTmp)editTmp.coverImg=null;openEditProfile();break;
     case "hue-pick": captureEdit(); editTmp.hue=+el.getAttribute("data-hue"); openEditProfile(); break;
     case "cover-hue-pick": captureEdit(); editTmp.coverHue=+el.getAttribute("data-hue"); openEditProfile(); break;
-    case "edit-save": {
-      captureEdit();
-      var nm=(editTmp.name||"").trim();
-      if(!nm){ toast("กรุณาใส่ชื่อ", true); break; }
-      var website=(editTmp.website||"").trim();
-      if(website&&!safeWebsite(website)){toast("เว็บไซต์ไม่ถูกต้อง กรุณาใส่โดเมนหรือ URL http/https",true);break;}
-      state.me.name=nm;state.me.bio=(editTmp.bio||"").trim();
-      state.me.location=(editTmp.location||"").trim();state.me.website=website;
-      state.me.hue=editTmp.hue;state.me.coverHue=editTmp.coverHue;state.me.avatar=editTmp.avatar;state.me.coverImg=editTmp.coverImg;
-      editTmp=null; save(); closeModal(); renderAll();
-      toast("บันทึกโปรไฟล์แล้ว"); break; }
+    case "edit-save": saveEditProfile(); break;
     case "open-chat": {
       ui.convoId=id;
       var oc=state.convos.filter(function(c){return c.id===id;})[0];
@@ -2670,7 +2793,7 @@ document.addEventListener("click", function(ev){
     case "hashtag": ev.stopPropagation();ui.query=el.getAttribute("data-q");ui.exploreTab="top";rememberSearch(ui.query);go("explore");break;
     case "mention": {
       ev.stopPropagation();
-      var mh=el.getAttribute("data-handle");
+      var mh=resolveHandle(el.getAttribute("data-handle"));
       if(USERS[mh]||mh===state.me.handle){ui.profileHandle=mh;ui.profileTab="posts";go("profile");}
       else{ui.query="@"+mh;go("explore");}
       break; }
@@ -3056,6 +3179,7 @@ document.addEventListener("input",function(ev){
   if(t.classList&&t.classList.contains("poll-days")&&draft.poll){
     draft.poll.durationMs=+t.value;draft.poll.days=Math.max(1,Math.round(draft.poll.durationMs/86400000));persistDraft();
   }
+  if(t.id==="editHandle")checkEditHandleLive();
   if(t.id==="bookmarkSearch"){ui.bookmarkQuery=t.value;if(!isComposing)rerenderSearchInput(t.id,t.value);}
   if(t.id==="messageSearch"){ui.messageQuery=t.value;if(!isComposing)rerenderSearchInput(t.id,t.value);}
   if(t.id==="listSearch"){ui.listQuery=t.value;if(!isComposing)rerenderSearchInput(t.id,t.value);}
@@ -3461,7 +3585,7 @@ function ensureCloudProfile(){
 function subscribeCloudRealtime(){
   unsubscribeCloudRealtime();
   if(!cloud.client||!cloud.user||!cloud.client.channel)return;
-  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members","content_reports","user_roles","moderation_actions"];
+  var tables=["profiles","posts","replies","post_likes","post_reposts","follows","poll_votes","reply_likes","messages","notifications","user_private_state","scheduled_posts","communities","community_members","content_reports","user_roles","moderation_actions","profile_handle_history"];
   var channel=cloud.client.channel("xfeed-sync-"+cloud.user.id);
   tables.forEach(function(table){
     var filter=null;
@@ -3530,7 +3654,8 @@ function pullCloudState(manual,keepLocalMine){
     cloudSelect("community_members",null,true,20000),
     cloudSelect("user_roles",null,true,100).catch(function(){return [];}),
     cloudSelect("content_reports","created_at",false,500).catch(function(){return [];}),
-    cloudSelect("moderation_actions","created_at",false,200).catch(function(){return [];})
+    cloudSelect("moderation_actions","created_at",false,200).catch(function(){return [];}),
+    cloudSelect("profile_handle_history","changed_at",false,5000).catch(function(){return [];})
   ]).then(function(results){
     data.profiles=results[0];data.posts=results[1].filter(function(p){return !p.deleted_at;});
     data.replies=results[2].filter(function(r){return !r.deleted_at;});
@@ -3541,7 +3666,7 @@ function pullCloudState(manual,keepLocalMine){
     data.scheduled=results[10].filter(function(x){return !x.published_at;});
     data.notifications=results[11];data.messages=results[12].filter(function(m){return !m.deleted_at;});
     data.communities=results[13];data.communityMembers=results[14];
-    data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];
+    data.roles=results[15]||[];data.reports=results[16]||[];data.moderationActions=results[17]||[];data.handleHistory=results[18]||[];
     mergeCloudData(data,keepLocalMine);
     cloud.suppress=false;cloud.pulling=false;
     loadPushPublicConfig(true);
@@ -3562,6 +3687,14 @@ function mergeCloudData(data,keepLocalMine){
   var meta=cloudMeta(),localOnly=meta.localOnlyPostIds||{};
   var followerCounts=countBy(data.follows,"following_id");
   cloud.profilesById={};cloud.profilesByHandle={};
+  handleAliases={};
+  (data.handleHistory||[]).forEach(function(h){
+    var owner=(data.profiles||[]).filter(function(pr){return pr.id===h.user_id;})[0];
+    if(owner&&h.old_handle)handleAliases[String(h.old_handle).toLowerCase()]=owner.handle;
+  });
+  Object.keys(USERS).forEach(function(k){
+    if(handleAliases[k.toLowerCase()])delete USERS[k];
+  });
   data.profiles.forEach(function(profile){
     cloud.profilesById[profile.id]=profile;
     cloud.profilesByHandle[profile.handle]=profile;
@@ -4440,7 +4573,7 @@ function applyHash(){
       if(!arg||!findPost(arg))ui.notFound={title:"ไม่พบโพสต์",body:"โพสต์นี้อาจถูกลบหรือลิงก์ไม่ถูกต้อง",view:"home",label:"กลับหน้าแรก"};
     }
     if(view==="profile"){
-      ui.profileHandle=arg||state.me.handle;
+      ui.profileHandle=resolveHandle(arg||state.me.handle);
       if(ui.profileHandle!==state.me.handle&&!USERS[ui.profileHandle])
         ui.notFound={title:"ไม่พบบัญชี",body:"บัญชี @"+ui.profileHandle+" ไม่มีอยู่ในเว็บตัวอย่างนี้",view:"explore",label:"ไปสำรวจ"};
     }

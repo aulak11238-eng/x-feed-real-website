@@ -76,7 +76,7 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 เมื่อเชื่อม project จริงและเข้าสู่ระบบ ระบบรองรับ:
 
 - สมัครบัญชีด้วยอีเมล/รหัสผ่าน, เข้าสู่ระบบ, ออกจากระบบ, magic link และลืม/ตั้งรหัสผ่านใหม่
-- สร้างโปรไฟล์และ @handle ไม่ซ้ำ (3–15 ตัวอักษร)
+- สร้างโปรไฟล์และ @handle ไม่ซ้ำ (3–15 ตัวอักษร) และเปลี่ยน @handle ทีหลังได้ที่ปุ่มแก้ไขโปรไฟล์
 - sync โปรไฟล์ โพสต์ reply like repost bookmark follow poll vote และการตั้งค่าข้ามเครื่อง
 - sync notifications, messages ระหว่างผู้ใช้จริง, lists, communities, scheduled posts, draft, muted/blocked/reports ผ่านตาราง/private state
 - อัปโหลด avatar/cover/media ไป Supabase Storage เมื่อ sync
@@ -157,3 +157,19 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 
 สิ่งที่ต้องตั้งค่าใน Supabase Dashboard หลัง deploy อยู่ใน
 [`supabase/README.md`](supabase/README.md) หัวข้อ “ตั้งค่าหลัง deploy รอบ cron/moderation/push”
+
+## เปลี่ยนชื่อผู้ใช้ (@handle)
+
+- แก้ไขโปรไฟล์มีช่อง **ชื่อผู้ใช้ (@handle)** ใช้ 3–15 ตัว `A-Z a-z 0-9 _`
+  ตรวจรูปแบบและชื่อซ้ำ (ไม่สนตัวพิมพ์เล็ก/ใหญ่) แบบสดระหว่างพิมพ์
+  พร้อมข้อความ error ภาษาไทยในฟอร์ม
+- เมื่อ login อยู่ การเปลี่ยนชื่อเรียก RPC `change_handle` ฝั่งเซิร์ฟเวอร์เท่านั้น
+  (แก้ `profiles.handle` ตรง ๆ จาก client ไม่ได้ มี guard trigger ป้องกัน)
+  RPC อัปเดต snapshot ในโพสต์/reply/follows/notifications, รายการ
+  muted/blocked/list ของผู้ใช้คนอื่น และ payload โพสต์ตั้งเวลาของตัวเอง
+  ใน transaction เดียว ส่วนข้อความ @mention เดิมในเนื้อโพสต์ไม่ถูกเขียนทับ
+- handle เดิมถูกบันทึกในตาราง `profile_handle_history` ลิงก์
+  `#/profile/<handle-เดิม>` และ @mention เดิมจึงยังเปิดมาที่บัญชีเดิม
+  และผู้อื่นสมัคร/เปลี่ยนมาใช้ handle เดิมไม่ได้ เจ้าของเดิมเปลี่ยนกลับได้
+- โหมด local (ไม่ login) เปลี่ยน handle ในเครื่องได้เช่นกัน โดยตรวจซ้ำกับ
+  บัญชีตัวอย่างและอัปเดตโพสต์/reply/list/บทสนทนาในเครื่องให้ตรงกัน

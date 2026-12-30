@@ -461,3 +461,30 @@
   แจ้งเตือน) ต้องเปิด subscription บนอุปกรณ์จริงและทดสอบส่งก่อนอ้างว่า
   push ใช้งานได้ครบวงจร
 - ⚠️ AI/Premium ยังเป็น integration points จนกว่าจะเชื่อม provider จริง
+
+## 15. รอบเปลี่ยนชื่อผู้ใช้ (@handle)
+
+- ✅ ช่อง @handle ในฟอร์มแก้ไขโปรไฟล์ พร้อม validation 3–15 ตัว
+  `A-Z a-z 0-9 _`, ตัด `@` นำหน้าให้อัตโนมัติ, ตรวจซ้ำแบบสด
+  (case-insensitive) และข้อความ error ภาษาไทยใต้ช่องกรอก
+  (`role="alert"`, `aria-invalid`) โหมด local ตรวจซ้ำกับบัญชีตัวอย่าง
+- ✅ Migration `20261230084001_change_handle.sql`: ตาราง
+  `profile_handle_history` (อ่านสาธารณะ เขียนได้เฉพาะ RPC),
+  RPC `change_handle` (authenticated เท่านั้น) และ
+  `check_handle_availability`, `is_handle_available` นับ handle เดิม
+  ที่ถูกจองว่าถูกใช้แล้ว
+- ✅ `change_handle` อัปเดตใน transaction เดียว: `profiles.handle`,
+  `posts.author_handle`, `replies.author_handle`,
+  `follows.following_handle`, `notifications.actor_handle`,
+  muted/blocked/list members ใน `user_private_state` ของทุกบัญชี
+  และ `scheduled_posts.payload.handle` ของเจ้าของ เนื้อโพสต์เดิม
+  ไม่ถูกเขียนทับ
+- ✅ Guard trigger ปิดการแก้ `profiles.handle` ตรงจาก client
+  (ต้องผ่าน RPC ที่ตั้ง transaction-local flag) และกันการ insert
+  โปรไฟล์ด้วย handle เดิมของผู้อื่น ส่วน trigger สมัครสมาชิก
+  fallback ไป handle อื่นแทนการทำให้ signup พัง
+- ✅ ลิงก์ `#/profile/<handle-เดิม>` และ @mention เดิม resolve ไป
+  handle ปัจจุบันผ่านประวัติ handle (รวมตัวพิมพ์เล็ก/ใหญ่ต่างกัน)
+  เจ้าของเปลี่ยนกลับไป handle เดิมของตัวเองได้
+- ⚠️ ต้อง deploy migration นี้ก่อนปุ่มบันทึก handle ใหม่บน production
+  จะสำเร็จ ถ้ายังไม่ deploy เว็บจะแจ้งว่าเซิร์ฟเวอร์ยังไม่มีฟีเจอร์นี้
