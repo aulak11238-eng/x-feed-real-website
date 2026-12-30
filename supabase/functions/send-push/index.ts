@@ -1,0 +1,144 @@
+// Web Push sender. Secrets come only from Edge Function environment:
+// VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PUSH_WEBHOOK_SECRET.
+// SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3";
+import { corsHeaders, env, json, requireUser, serviceClient } from "../_shared/http.ts";
+
+function configured() {
+  return Boolean(env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY") && env("VAPID_SUBJECT"));
+}
+
+async function sendToUser(admin: any, userId: string, payload: Record<string, unknown>) {
+  const { data: subs, error } = await admin
+    .from("push_subscriptions")
+    .select("id, endpoint, p256dh, auth")
+    .eq("user_id", userId)
+    .eq("enabled", true);
+  if (error) throw error;
+
+  let sent = 0;
+  let removed = 0;
+  const failures: string[] = [];
+  for (const sub of subs ?? []) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify(payload),
+        { TTL: 60 * 60 * 24 },
+      );
+      sent++;
+      await admin.from("push_subscriptions")
+        .update({ last_success_at: new Date().toISOString() }).eq("id", sub.id);
+    } catch (err: any) {
+      const status = Number(err?.statusCode ?? err?.status ?? 0);
+      if (status === 404 || status === 410) {
+        removed++;
+        await admin.from("push_subscriptions").delete().eq("id", sub.id);
+      } else {
+        failures.push(String(err?.message ?? err).slice(0, 200));
+        await admin.from("push_subscriptions")
+          .update({ last_failure_at: new Date().toISOString() }).eq("id", sub.id);
+      }
+    }
+  }
+  return { subscriptions: subs?.length ?? 0, sent, removed, failures };
+}
+
+async function processOutbox(admin: any, notificationId?: string) {
+  let query = admin.from("push_outbox").select("*")
+    .in("status", ["pending", "failed"]).order("created_at").limit(50);
+  if (notificationId) query = query.eq("notification_id", notificationId);
+  const { data: rows, error } = await query;
+  if (error) throw error;
+
+  const results = [];
+  for (const row of rows ?? []) {
+    await admin.from("push_outbox")
+      .update({ status: "processing", attempts: (row.attempts ?? 0) + 1 })
+      .eq("id", row.id);
+    try {
+      const result = await sendToUser(admin, row.user_id, row.payload ?? {});
+      const status = result.subscriptions === 0 ? "skipped" : result.sent > 0 ? "sent" : "failed";
+      await admin.from("push_outbox").update({
+        status,
+        processed_at: new Date().toISOString(),
+        last_error: result.failures.join("; ").slice(0, 500) || null,
+      }).eq("id", row.id);
+      results.push({ id: row.id, status, ...result });
+    } catch (err) {
+      await admin.from("push_outbox").update({
+        status: "failed",
+        processed_at: new Date().toISOString(),
+        last_error: String((err as Error)?.message ?? err).slice(0, 500),
+      }).eq("id", row.id);
+      results.push({ id: row.id, status: "failed" });
+    }
+  }
+  return results;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+  const body = await req.json().catch(() => ({}));
+  if (body?.mode === "status") {
+    return json({ configured: configured(), provider: "web-push-vapid" });
+  }
+  if (!configured()) {
+    return json({
+      error: "provider_not_configured",
+      message: "ยังไม่ได้ตั้งค่า VAPID secrets ใน Supabase Edge Functions",
+    }, 501);
+  }
+
+  const admin = serviceClient(createClient);
+  if (!admin) return json({ error: "service_not_configured" }, 501);
+
+  webpush.setVapidDetails(
+    env("VAPID_SUBJECT"),
+    env("VAPID_PUBLIC_KEY"),
+    env("VAPID_PRIVATE_KEY"),
+  );
+
+  const webhookSecret = env("PUSH_WEBHOOK_SECRET");
+  const isWebhook = Boolean(
+    webhookSecret && req.headers.get("x-webhook-secret") === webhookSecret,
+  );
+
+  try {
+    if (body?.mode === "test") {
+      const user = await requireUser(req, createClient);
+      if (!user) return json({ error: "authentication_required" }, 401);
+      const result = await sendToUser(admin, user.id, {
+        title: "X Feed",
+        body: "ทดสอบ Web Push จากเซิร์ฟเวอร์สำเร็จ",
+        url: "./#/notifications",
+        tag: "xfeed-test",
+      });
+      return json({ ok: result.sent > 0, ...result });
+    }
+
+    if (!isWebhook) return json({ error: "webhook_secret_required" }, 401);
+
+    if (body?.mode === "notification" || body?.mode === "process_outbox") {
+      const results = await processOutbox(admin, body.notification_id);
+      return json({ ok: true, results });
+    }
+
+    if (body?.mode === "user" && typeof body.user_id === "string") {
+      const result = await sendToUser(admin, body.user_id, {
+        title: String(body.title ?? "X Feed").slice(0, 120),
+        body: String(body.body ?? "มีการแจ้งเตือนใหม่").slice(0, 500),
+        url: String(body.url ?? "./#/notifications").slice(0, 500),
+        tag: String(body.tag ?? "xfeed-notification").slice(0, 120),
+      });
+      return json({ ok: result.sent > 0, ...result });
+    }
+
+    return json({ error: "unknown_mode" }, 400);
+  } catch (err) {
+    return json({ error: "push_failed", message: String((err as Error)?.message ?? err).slice(0, 300) }, 500);
+  }
+});
