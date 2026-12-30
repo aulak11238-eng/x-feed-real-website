@@ -1,16 +1,27 @@
 # Supabase Edge Function configuration for GitHub integration / CLI deploys.
-# Secrets are NOT stored here. Configure them in Supabase Dashboard:
-# Edge Functions > Secrets (VAPID_*, PUSH_WEBHOOK_SECRET, AI_*, PAYMENT_*).
+# Secrets are NOT stored here.
+#
+# Web Push normally needs no manually typed secrets: an admin runs the
+# one-time push-bootstrap function from Settings, which generates the VAPID
+# key pair + webhook secret server-side and stores them in the private
+# app_private_config table. Edge Function secrets (VAPID_*, PUSH_WEBHOOK_SECRET,
+# AI_*, PAYMENT_*) remain an optional operator fallback / provider config.
 # Auth/API/Storage project settings are intentionally not redeclared here,
 # so deploying this file does not overwrite Dashboard settings.
 
 project_id = "x-feed-real-website"
 
-# send-push validates either a signed-in user's JWT (test mode) or the
-# x-webhook-secret header (database webhook mode) inside the function,
-# so platform JWT verification is disabled for this one function.
+# send-push validates either a signed-in user's JWT (test mode), an admin JWT
+# (manual outbox drain), or the x-webhook-secret header (database
+# trigger/cron mode) inside the function, so platform JWT verification is
+# disabled for this one function.
 [functions.send-push]
 verify_jwt = false
+
+# push-bootstrap requires a signed-in admin; the function re-checks the JWT
+# and the admin role itself, and platform verification stays on as well.
+[functions.push-bootstrap]
+verify_jwt = true
 
 [functions.ai-assistant]
 verify_jwt = true

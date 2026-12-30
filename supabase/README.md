@@ -178,6 +178,7 @@ Migration ใหม่:
 | `20261230070002_scheduled_cron.sql` | `pg_cron` ทุก 1 นาที, publish แบบ idempotent |
 | `20261230070003_web_push.sql` | push subscriptions/outbox, `pg_net` + Vault webhook แบบ optional |
 | `20261230070004_storage_policies.sql` | Storage policies แยก bucket + limits/MIME |
+| `20261230071401_push_bootstrap.sql` | ตาราง private `app_private_config`, RPC public/private config, bootstrap แบบล็อกครั้งแรก, claim subscription/outbox, trigger+cron เรียก `send-push` โดยไม่ฝัง secret |
 
 หลัง push ขึ้น `main` ให้ตรวจใน Dashboard:
 
@@ -186,7 +187,7 @@ Migration ใหม่:
    และ run ล่าสุดไม่ error
 3. **Storage → Policies** เห็น policy แยก `avatars_*`, `covers_*`, `media_*`
    (public read + insert/update/delete เฉพาะโฟลเดอร์เจ้าของ)
-4. **Edge Functions** มี `send-push`, `ai-assistant`, `premium-checkout`
+4. **Edge Functions** มี `send-push`, `push-bootstrap`, `ai-assistant`, `premium-checkout`
    ถ้า GitHub integration ไม่ deploy functions ให้ deploy ผ่าน Dashboard/CLI
    อย่าถือว่าไฟล์ใน repo = function live จนกว่าจะเห็นใน Dashboard
 
@@ -203,23 +204,41 @@ on conflict (user_id, role) do nothing;
 
 จากนั้น logout/login หรือกดดึงข้อมูลล่าสุด แล้วเปิด `#/moderation`
 
-### เปิด Web Push จริง
+### เปิด Web Push จริง (bootstrap อัตโนมัติ ไม่ต้องพิมพ์ secret)
 
-1. สร้างคู่ VAPID key นอก repo (เช่นเครื่องมือ Web Push ที่เชื่อถือได้)
-2. ใส่เฉพาะ **public key** ใน `window.XFEED_SUPABASE_CONFIG.vapidPublicKey`
-   ที่ต้น `index.html`
-3. ใน **Edge Functions → Secrets** ตั้ง:
-   - `VAPID_PUBLIC_KEY`
-   - `VAPID_PRIVATE_KEY`
-   - `VAPID_SUBJECT` เช่น `mailto:admin@example.com`
-   - `PUSH_WEBHOOK_SECRET` เป็นค่าสุ่มยาวที่สร้างเอง
-4. เก็บ URL/secret สำหรับ trigger อัตโนมัติใน Vault ด้วยชื่อ:
-   - `xfeed_push_function_url` = URL ของ Edge Function `send-push`
-   - `xfeed_push_webhook_secret` = ค่าเดียวกับ `PUSH_WEBHOOK_SECRET`
-5. เปิดเว็บแบบ HTTPS, login, ไป Settings → เปิด Web Push → ทดสอบส่งจากเซิร์ฟเวอร์
+เงื่อนไขก่อน: deploy migration `20261230071401_push_bootstrap.sql` และ
+Edge Functions `push-bootstrap` + `send-push` แล้ว และบัญชีที่จะกดตั้งค่าต้องมี
+role `admin` ใน `user_roles` (แต่งตั้งตามหัวข้อก่อนหน้า)
+
+1. เปิดเว็บแบบ HTTPS แล้ว login ด้วยบัญชี admin
+2. ไป **Settings → การแจ้งเตือนแบบ Push** เว็บจะตรวจสถานะจาก backend เอง
+   ถ้ายังไม่ตั้งค่าและบัญชีเป็น admin จะเห็นปุ่ม **ตั้งค่า Web Push อัตโนมัติ**
+3. กดปุ่มและยืนยัน เซิร์ฟเวอร์สร้าง VAPID key pair + webhook secret เอง
+   เก็บในตาราง private `app_private_config` (RLS เปิด ไม่มี policy ให้
+   anon/authenticated และ revoke สิทธิ์ตารางทั้งหมด) ผ่าน RPC ที่ service
+   role เท่านั้นเรียกได้ การตั้งค่าล็อกหลังครั้งแรก กดซ้ำหรือแข่งกันกดก็สร้าง
+   ทับ/rotate จากหน้าเว็บไม่ได้ และ private key ไม่ถูกส่งกลับมาที่เบราว์เซอร์
+4. เว็บดึงเฉพาะ VAPID **public key** ผ่าน RPC `get_public_app_config()`
+   อัตโนมัติ ไม่ต้องแก้ `index.html` จากนั้นผู้ใช้แต่ละคนกด **เปิด Web Push**
+   บนอุปกรณ์ของตัวเองและกด **ทดสอบส่งจากเซิร์ฟเวอร์**
+5. notification ใหม่จะเข้า `push_outbox` แล้ว trigger เรียก `send-push`
+   ทันทีผ่าน `pg_net` โดยอ่าน function URL + webhook secret จาก private
+   config ตอน runtime ส่วน cron `xfeed-push-outbox-delivery` ทุก 1 นาที
+   เก็บตกแถวที่ค้าง/ล้มเหลว (claim แบบ atomic, retry สูงสุด 5 ครั้งพร้อม
+   backoff) จึงไม่ต้องตั้ง Vault หรือพิมพ์ secret ใด ๆ
 6. บน iPhone/iPad ต้อง Add to Home Screen/ติดตั้ง PWA ก่อน Web Push จึงทำงาน
 
-ถ้ายังไม่ตั้งค่าข้างต้น notification จะเข้า `push_outbox` รอไว้ แต่ยังไม่ส่งถึงอุปกรณ์
+ทางเลือกสำรองสำหรับผู้ดูแลที่ต้องการจัดการเอง: ตั้ง Edge Function secrets
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`,
+`PUSH_WEBHOOK_SECRET` และ Vault `xfeed_push_function_url` /
+`xfeed_push_webhook_secret` แทนได้ ระบบจะใช้ private config จาก bootstrap
+ก่อนเสมอ ถ้ามีทั้งสองชุดจะไม่สร้างคีย์ชุดที่สองทับ
+
+การ rotate คีย์จงใจไม่เปิดให้เรียกจาก client: ผู้ดูแล project ต้องลบแถว
+singleton ใน `app_private_config` ผ่าน Dashboard/service role เอง แล้วให้
+admin bootstrap ใหม่ และผู้ใช้ต้องเปิด Web Push ใหม่ทุกอุปกรณ์
+
+ถ้ายังไม่ bootstrap notification จะเข้า `push_outbox` รอไว้ แต่ยังไม่ส่งถึงอุปกรณ์
 
 ### เปิด AI provider จริง
 
