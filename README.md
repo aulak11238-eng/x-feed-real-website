@@ -171,5 +171,6 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
 - handle เดิมถูกบันทึกในตาราง `profile_handle_history` ลิงก์
   `#/profile/<handle-เดิม>` และ @mention เดิมจึงยังเปิดมาที่บัญชีเดิม
   และผู้อื่นสมัคร/เปลี่ยนมาใช้ handle เดิมไม่ได้ เจ้าของเดิมเปลี่ยนกลับได้
+- Migration `20261230084700_fix_change_handle_ambiguity.sql` แก้ production error `column reference "old_handle" is ambiguous` โดยเปลี่ยนตัวแปร PL/pgSQL เป็นชื่อ `v_old_handle`/`v_uid` และ qualify คอลัมน์ด้วย alias ทุกจุด ต้อง deploy migration นี้ทับฟังก์ชันเดิมก่อนเปลี่ยน handle บน production
 - โหมด local (ไม่ login) เปลี่ยน handle ในเครื่องได้เช่นกัน โดยตรวจซ้ำกับ
   บัญชีตัวอย่างและอัปเดตโพสต์/reply/list/บทสนทนาในเครื่องให้ตรงกัน

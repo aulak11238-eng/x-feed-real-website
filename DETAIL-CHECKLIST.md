@@ -486,5 +486,11 @@
 - ✅ ลิงก์ `#/profile/<handle-เดิม>` และ @mention เดิม resolve ไป
   handle ปัจจุบันผ่านประวัติ handle (รวมตัวพิมพ์เล็ก/ใหญ่ต่างกัน)
   เจ้าของเปลี่ยนกลับไป handle เดิมของตัวเองได้
-- ⚠️ ต้อง deploy migration นี้ก่อนปุ่มบันทึก handle ใหม่บน production
-  จะสำเร็จ ถ้ายังไม่ deploy เว็บจะแจ้งว่าเซิร์ฟเวอร์ยังไม่มีฟีเจอร์นี้
+- ⚠️ Production พบ error `column reference "old_handle" is ambiguous`
+  เพราะตัวแปร PL/pgSQL ชื่อ `old_handle` ชนคอลัมน์
+  `profile_handle_history.old_handle` จึงเพิ่ม migration
+  `20261230084700_fix_change_handle_ambiguity.sql` replace
+  `change_handle`, `check_handle_availability`, `is_handle_available`,
+  guard insert trigger function และ signup trigger function ด้วยตัวแปร
+  `v_old_handle`/`v_uid`/`v_candidate` พร้อม qualify alias ทุก query
+  ต้อง deploy migration แก้นี้ก่อนลองเปลี่ยน handle บน production อีกครั้ง
