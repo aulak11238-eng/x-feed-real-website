@@ -4,11 +4,17 @@
 // Entitlement is granted only by stripe-webhook after signature verification.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  corsHeaders,
+  corsGate,
+  internalError,
   json,
+  payloadTooLarge,
+  readJsonBody,
   requireUser,
   serviceClient,
 } from "../_shared/http.ts";
+
+// Checkout/portal/status bodies are tiny ({mode, plan}); cap before parsing.
+const MAX_BODY_BYTES = 16 * 1024;
 import {
   lineItemForPlan,
   PremiumPlan,
@@ -80,18 +86,22 @@ async function ensureCustomer(admin: any, user: any): Promise<string> {
   return saved.data.stripe_customer_id;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+async function handle(req: Request): Promise<Response> {
+  const gate = corsGate(req);
+  if (gate) return gate;
+  if (req.method !== "POST") {
+    return json(req, { error: "method_not_allowed" }, 405);
+  }
 
-  const body = await req.json().catch(() => ({}));
+  const body = await readJsonBody(req, MAX_BODY_BYTES);
+  if (body === null) return payloadTooLarge(req);
   const mode = String(body?.mode || "status");
   const admin = serviceClient(createClient);
   const user = await requireUser(req, createClient);
 
   if (mode === "status") {
     if (!admin) {
-      return json({
+      return json(req, {
         configured: false,
         provider: "stripe",
         checkoutImplemented: true,
@@ -100,13 +110,13 @@ Deno.serve(async (req) => {
         subscription: null,
       });
     }
-    return json(await statusPayload(admin, user));
+    return json(req, await statusPayload(admin, user));
   }
 
-  if (!user) return json({ error: "authentication_required" }, 401);
-  if (!admin) return json({ error: "server_not_configured" }, 503);
+  if (!user) return json(req, { error: "authentication_required" }, 401);
+  if (!admin) return json(req, { error: "server_not_configured" }, 503);
   if (!stripeConfigured()) {
-    return json({
+    return json(req, {
       error: "provider_not_configured",
       message: "ผู้ดูแลยังไม่ได้ตั้งค่า Stripe และราคา Premium จึงยังไม่มีการเรียกเก็บเงิน",
     }, 501);
@@ -118,7 +128,7 @@ Deno.serve(async (req) => {
         .select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
       if (customerRow.error) throw customerRow.error;
       if (!customerRow.data?.stripe_customer_id) {
-        return json({ error: "stripe_customer_not_found" }, 404);
+        return json(req, { error: "stripe_customer_not_found" }, 404);
       }
       let flowData: any = undefined;
       if (mode === "cancel") {
@@ -128,7 +138,7 @@ Deno.serve(async (req) => {
           .order("updated_at", { ascending: false }).limit(1).maybeSingle();
         if (sub.error) throw sub.error;
         if (!sub.data?.stripe_subscription_id) {
-          return json({ error: "active_subscription_not_found" }, 404);
+          return json(req, { error: "active_subscription_not_found" }, 404);
         }
         flowData = {
           type: "subscription_cancel",
@@ -140,13 +150,13 @@ Deno.serve(async (req) => {
         return_url: `${siteUrl()}#/premium`,
         flow_data: flowData,
       });
-      return json({ url: portal.url });
+      return json(req, { url: portal.url });
     }
 
-    if (mode !== "checkout") return json({ error: "invalid_mode" }, 400);
+    if (mode !== "checkout") return json(req, { error: "invalid_mode" }, 400);
     const plan = String(body?.plan || "") as PremiumPlan;
     if (plan !== "card_monthly" && plan !== "promptpay_30d") {
-      return json({ error: "invalid_plan" }, 400);
+      return json(req, { error: "invalid_plan" }, 400);
     }
 
     const entitlement = await admin.from("premium_entitlements")
@@ -160,7 +170,7 @@ Deno.serve(async (req) => {
       activeUntil > Date.now() &&
       ["active", "trialing", "past_due", "canceled"].includes(entitlement.data.status)
     ) {
-      return json({
+      return json(req, {
         error: "subscription_already_active",
         message: "คุณมี Premium รายเดือนอยู่แล้ว ใช้ปุ่มจัดการการชำระเงินแทน",
       }, 409);
@@ -168,13 +178,13 @@ Deno.serve(async (req) => {
 
     const summary = await stripePriceSummary(plan);
     if (!summary.active || summary.currency !== "thb" || summary.amount < 1000) {
-      return json({ error: "price_not_ready" }, 501);
+      return json(req, { error: "price_not_ready" }, 501);
     }
     if (plan === "card_monthly" && summary.priceId && summary.interval !== "month") {
-      return json({ error: "recurring_price_required" }, 501);
+      return json(req, { error: "recurring_price_required" }, 501);
     }
     if (plan === "promptpay_30d" && summary.priceId && summary.interval) {
-      return json({ error: "one_time_price_required" }, 501);
+      return json(req, { error: "one_time_price_required" }, 501);
     }
 
     const customerId = await ensureCustomer(admin, user);
@@ -219,12 +229,20 @@ Deno.serve(async (req) => {
     }, { onConflict: "stripe_checkout_session_id" });
     if (saved.error) throw saved.error;
 
-    return json({ url: session.url, sessionId: session.id, plan });
+    return json(req, { url: session.url, sessionId: session.id, plan });
   } catch (error) {
     console.error("premium-checkout failed", error instanceof Error ? error.message : error);
-    return json({
+    return json(req, {
       error: "stripe_checkout_failed",
       message: "สร้างหน้าชำระเงินไม่สำเร็จ กรุณาลองอีกครั้งหรือติดต่อผู้ดูแล",
     }, 502);
+  }
+}
+
+Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (error) {
+    return internalError(req, "premium-checkout failed", error);
   }
 });
