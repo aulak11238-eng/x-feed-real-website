@@ -12,14 +12,20 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 import {
-  corsHeaders,
+  corsGate,
   env,
+  internalError,
   isAdmin,
   json,
   loadPushPrivateConfig,
+  payloadTooLarge,
+  readJsonBody,
   requireUser,
   serviceClient,
 } from "../_shared/http.ts";
+
+// Status/bootstrap bodies are tiny ({mode, subject}); cap before parsing.
+const MAX_BODY_BYTES = 16 * 1024;
 
 function envConfigured() {
   return Boolean(env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY") && env("VAPID_SUBJECT"));
@@ -45,25 +51,29 @@ function randomSecret(): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+async function handle(req: Request): Promise<Response> {
+  const gate = corsGate(req);
+  if (gate) return gate;
+  if (req.method !== "POST") {
+    return json(req, { error: "method_not_allowed" }, 405);
+  }
 
-  const body = await req.json().catch(() => ({}));
+  const body = await readJsonBody(req, MAX_BODY_BYTES);
+  if (body === null) return payloadTooLarge(req);
   const mode = String(body?.mode ?? "status");
 
   const user = await requireUser(req, createClient);
-  if (!user) return json({ error: "authentication_required" }, 401);
+  if (!user) return json(req, { error: "authentication_required" }, 401);
 
   const admin = serviceClient(createClient);
-  if (!admin) return json({ error: "service_not_configured" }, 501);
+  if (!admin) return json(req, { error: "service_not_configured" }, 501);
 
   const adminUser = await isAdmin(admin, user.id);
   const stored = await loadPushPrivateConfig(admin);
 
   if (mode === "status") {
     if (stored) {
-      return json({
+      return json(req, {
         configured: true,
         source: "bootstrap",
         vapidPublicKey: stored.vapid_public_key,
@@ -73,7 +83,7 @@ Deno.serve(async (req) => {
       });
     }
     if (envConfigured()) {
-      return json({
+      return json(req, {
         configured: true,
         source: "env",
         vapidPublicKey: env("VAPID_PUBLIC_KEY"),
@@ -81,7 +91,7 @@ Deno.serve(async (req) => {
         canBootstrap: false,
       });
     }
-    return json({
+    return json(req, {
       configured: false,
       source: null,
       vapidPublicKey: null,
@@ -90,11 +100,11 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (mode !== "bootstrap") return json({ error: "unknown_mode" }, 400);
-  if (!adminUser) return json({ error: "admin_role_required" }, 403);
+  if (mode !== "bootstrap") return json(req, { error: "unknown_mode" }, 400);
+  if (!adminUser) return json(req, { error: "admin_role_required" }, 403);
 
   if (stored) {
-    return json({
+    return json(req, {
       ok: true,
       created: false,
       configured: true,
@@ -105,7 +115,7 @@ Deno.serve(async (req) => {
   }
   if (envConfigured()) {
     // Do not create a second, conflicting key pair next to env secrets.
-    return json({
+    return json(req, {
       ok: true,
       created: false,
       configured: true,
@@ -116,14 +126,14 @@ Deno.serve(async (req) => {
 
   const subject = validSubject(body?.subject) || validSubject(env("VAPID_SUBJECT"));
   if (!subject) {
-    return json({
+    return json(req, {
       error: "subject_required",
       message: "ต้องมี VAPID subject เป็น https URL ของเว็บหรือ mailto: ของผู้ดูแล",
     }, 400);
   }
   const supabaseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl)) {
-    return json({ error: "service_not_configured" }, 501);
+    return json(req, { error: "service_not_configured" }, 501);
   }
 
   const keys = webpush.generateVAPIDKeys();
@@ -136,12 +146,13 @@ Deno.serve(async (req) => {
     p_configured_by: user.id,
   });
   if (error) {
-    return json({
+    console.error("push-bootstrap store failed", error.message ?? "unknown");
+    return json(req, {
       error: "bootstrap_failed",
-      message: String(error.message ?? error).slice(0, 300),
+      message: "ตั้งค่า Web Push ไม่สำเร็จ กรุณาลองอีกครั้งหรือตรวจ log ฝั่งเซิร์ฟเวอร์",
     }, 500);
   }
-  return json({
+  return json(req, {
     ok: true,
     created: Boolean(data?.created),
     configured: true,
@@ -149,4 +160,12 @@ Deno.serve(async (req) => {
     vapidPublicKey: data?.vapid_public_key ?? null,
     configuredAt: data?.configured_at ?? null,
   });
+}
+
+Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (error) {
+    return internalError(req, "push-bootstrap failed", error);
+  }
 });
