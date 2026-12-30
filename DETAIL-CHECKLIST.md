@@ -582,3 +582,18 @@ verification-before-completion — ติดตั้งแบบ prompt-only �
 - [ ] ยังไม่แก้รอบนี้: rate limit interaction/AI ทั้งระบบ, quota Storage ต่อผู้ใช้,
   pin เวอร์ชัน + SRI ให้ supabase-js CDN, CORS allowlist, body-size cap
   ก่อน parse ใน Edge Functions, HMAC hash สำหรับสลิป/ซอง
+
+## รอบปรับเลย์เอาต์ใกล้ X ต้นฉบับ (2026-12-30)
+
+- [x] Edit Profile: ปุ่มบันทึกขาว/ดำ, ภาพปกเต็มกว้าง + กล้องกลางภาพ,
+  อวตารซ้อนทับ + กล้อง, ฟิลด์แบบ label ในช่อง, สีสำรองยุบไว้และวงกลมสะอาด,
+  ข้อความ sync ตามสถานะ login (mock login แสดง "รูปจะ sync ไปกับบัญชีของคุณ")
+- [x] Home/Explore/Notifications/Messages/Bookmarks/Profile/Post detail/
+  Composer/Premium/Settings/Lists/Communities/Moderation: header, tabs,
+  bottom nav, FAB ขนนก, avatar, spacing, buttons, post actions, menus,
+  empty states ปรับใกล้ต้นฉบับและตัดข้อความอธิบายเกิน
+- [x] Chromium headless (บล็อก Supabase/CDN) ตรวจ 320/390/430px ทุก route
+  ไม่มี horizontal overflow, สร้างโพสต์/ถูกใจ/เปิดรายละเอียด/แก้โปรไฟล์และบันทึก
+  ในโหมด local ได้, เลือกสีสำรองแล้ว `aria-pressed=true`, ไม่มี console error,
+  desktop 1280px ไม่ล้นและ composer อินไลน์ยังอยู่
+- [ ] Deploy ไฟล์รอบนี้ขึ้น GitHub Pages แล้วตรวจบนอุปกรณ์จริงของผู้ใช้

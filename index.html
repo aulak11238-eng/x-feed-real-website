@@ -245,9 +245,49 @@ html[data-theme="light"] .sim-banner b{color:#8a6d00}
 .field input[type=text],.field input[type=email],.field input[type=password],.field textarea,.field input[type=datetime-local],.field select{width:100%;background:var(--bg);border:1px solid #536471;border-radius:8px;padding:12px;outline:none}
 .field input:focus,.field textarea:focus{border-color:var(--blue)}
 .field textarea{resize:vertical;min-height:84px}
-.hue-row{display:flex;gap:10px;flex-wrap:wrap}
-.hue-dot{width:42px;height:42px;border-radius:50%;border:3px solid transparent}
-.hue-dot.on{border-color:#fff}
+.hue-row{display:flex;gap:8px;flex-wrap:wrap}
+.hue-dot{width:34px;height:34px;min-height:34px;border-radius:50%;border:0;padding:0;flex:none;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.hue-dot.on{box-shadow:0 0 0 2px var(--modal),0 0 0 4px var(--text)}
+.hue-dot:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:50%}
+/* edit profile (X-like) */
+.btn-save-x{background:#fff;color:#000;font-weight:800;border-radius:999px;padding:7px 18px;font-size:15px;min-height:36px}
+.btn-save-x:hover:not(:disabled){background:#e7e9ea}
+.btn-save-x:disabled{background:#536471;color:#d6d9db;cursor:default}
+html[data-theme="light"] .btn-save-x{background:#0f1419;color:#fff}
+html[data-theme="light"] .btn-save-x:hover:not(:disabled){background:#272c30}
+html[data-theme="light"] .btn-save-x:disabled{background:#b9c6cf;color:#fff}
+.edit-body{padding:0 0 24px}
+.edit-cover{position:relative;height:150px;overflow:hidden;background:#333}
+.edit-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.edit-cover .shade{position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.cam-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;min-height:44px;border-radius:50%;background:rgba(15,20,25,.72);color:#fff;display:grid;place-items:center;z-index:3}
+.cam-btn svg{width:22px;height:22px}
+.cam-btn:hover{background:rgba(39,44,48,.9)}
+.edit-cover-remove{position:absolute;right:12px;top:12px;z-index:3;background:rgba(15,20,25,.72);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;min-height:34px}
+.edit-ava-row{display:flex;align-items:flex-end;gap:12px;padding:0 16px;margin-top:-42px;position:relative;z-index:4}
+.edit-ava{position:relative;width:88px;height:88px;flex:none}
+.edit-ava .avatar{border:4px solid var(--modal);width:88px!important;height:88px!important}
+.edit-ava .cam-btn{width:40px;height:40px;min-height:40px}
+.edit-ava .cam-btn svg{width:20px;height:20px}
+.edit-ava-remove{color:var(--blue);font-weight:700;font-size:14px;padding:8px 4px;margin-bottom:6px}
+.edit-fields{padding:14px 16px 0}
+.edit-fields .field{margin:0 0 14px}
+.x-field{position:relative;border:1px solid #536471;border-radius:6px;padding:22px 10px 8px}
+.x-field:focus-within{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.x-field label{position:absolute;top:6px;left:10px;color:var(--dim);font-size:13px;margin:0;pointer-events:none}
+.x-field:focus-within label{color:var(--blue)}
+.x-field input[type=text],.x-field textarea{width:100%;background:none;border:0;padding:0;outline:none;font-size:16px}
+.x-field textarea{min-height:56px;resize:vertical}
+.x-hint{color:var(--dim);font-size:13px;margin:6px 2px 0}
+.x-error{color:var(--red);font-size:13px;margin:4px 2px 0;min-height:1em}
+.edit-colors{margin:2px 0 14px}
+.edit-colors summary{color:var(--dim);font-size:14px;font-weight:600;cursor:pointer;padding:8px 2px;list-style:none}
+.edit-colors summary::-webkit-details-marker{display:none}
+.edit-colors summary::after{content:" ▾"}
+.edit-colors[open] summary::after{content:" ▴"}
+.edit-colors .hue-label{color:var(--dim);font-size:13px;margin:8px 2px 6px}
+.edit-sync{color:var(--dim);font-size:13px;margin:2px 2px 0}
+@media (max-width:430px){.edit-cover{height:132px}.edit-ava{width:80px;height:80px}.edit-ava .avatar{width:80px!important;height:80px!important}.edit-ava-row{margin-top:-38px;padding:0 14px}.edit-fields{padding:12px 14px 0}}
 .pop{position:fixed;z-index:90;background:var(--modal);border-radius:14px;box-shadow:0 0 18px rgba(255,255,255,.28);padding:8px 0;min-width:min(240px,calc(100vw - 24px));max-width:min(320px,calc(100vw - 24px));max-height:min(70dvh,calc(100dvh - 24px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .pop button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;font-weight:600}
 .pop button:hover{background:var(--hover)}
@@ -334,8 +374,62 @@ html[data-motion="reduce"] *{scroll-behavior:auto!important;transition:none!impo
 .rail-links{display:flex;flex-wrap:wrap;gap:4px 12px}.rail-links button{padding:2px 0;min-height:32px;color:var(--dim)}.rail-links button:hover{text-decoration:underline;color:var(--text)}
 .notfound{padding:56px 32px;max-width:460px;margin:0 auto}.notfound h2{font-size:32px;margin:0 0 10px}.notfound p{color:var(--dim)}
 .storage-meter{height:8px;background:var(--panel2);border-radius:999px;overflow:hidden;margin-top:8px}.storage-meter span{display:block;height:100%;background:var(--blue)}
+
+/* X-like polish */
+.modal .m-body.edit-body{padding:0 0 24px}
+.topbar .row{padding:6px 16px;min-height:53px;gap:12px}
+.topbar h1{font-size:20px;line-height:1.2}
+.topbar .sub{font-size:13px;line-height:1.25}
+.tab{padding:15px 8px 0;font-size:15px;min-height:53px}
+.tab.on::after{width:56px;height:4px}
+.empty{padding:34px 32px;max-width:400px}
+.empty h2{font-size:27px;line-height:1.25}
+.empty p{font-size:15px;line-height:1.4}
+.post{padding:12px 16px 6px;gap:12px}
+.post-head .nm{font-size:15px}
+.post-text{font-size:15px;line-height:1.35}
+.actions{margin-top:2px}
+.btn-post{background:var(--blue);color:#fff;padding:7px 18px;min-height:36px}
+.btn-post:hover:not(:disabled){background:var(--blue-d);color:#fff}
+.btn-post:disabled{opacity:.5}
+.btn-ghost{border-color:#536471;padding:7px 16px;min-height:36px}
+.composer:focus-within{box-shadow:none;border-radius:0}
+.composer textarea{font-size:18px}
+.audience-btn{min-height:28px;padding:1px 12px}
+.searchbox{height:44px}
+.inline-search{margin:10px 16px}
+.profile-head .toprow{margin-top:-48px}
+.profile-ava{border-width:4px;line-height:0}
+.profile-head h2{font-size:20px;margin-top:8px}
+.profile-meta{font-size:15px;gap:6px 14px;margin-top:10px;align-items:center}
+.profile-meta svg{width:17px;height:17px;vertical-align:-3px;margin-right:4px}
+.counts{font-size:15px;margin-top:10px}
+.sim-banner{border:0;border-bottom:1px solid var(--border);background:transparent;border-radius:0;margin:0;padding:12px 16px;color:var(--dim)}
+.sim-banner b{color:var(--text)}
+.plan{border-radius:16px;padding:16px;margin:0 16px 12px}
+.plan h3{font-size:18px}.plan .price{font-size:26px}
+.center>h2{font-size:20px!important}
+.setting-row{padding:14px 16px}
+.setting-row h3{font-size:15px}
+.swatch{width:38px;height:38px;min-height:38px;border:0;padding:0;background-clip:padding-box}
+.swatch.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text)}
+.card-grid{gap:10px;padding:12px 16px}
+.info-card{border-radius:16px;padding:14px}
+.community-cover{height:64px;border-radius:12px}
+.loc-line svg,.pin-line svg{width:15px;height:15px;vertical-align:-2px;margin-right:4px}
+.listrow{padding:12px 16px}
+.who-row{padding:10px 16px}
+.explore-head{display:flex;align-items:center;gap:12px;padding:8px 16px}
+.explore-head .searchbox{flex:1;position:static;margin:0}
+.fab svg{width:26px;height:26px}
+.post-head .nm{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-head .meta{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-head .dots{flex:none}
+.post-head .meta{display:flex;gap:4px;align-items:baseline}
+.post-head .meta-h{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.post-head .meta-t{flex:none}
 /* ---------- responsive ---------- */
-@media (max-width:1280px){
+@media (max-width:1240px){
   .app{grid-template-columns:88px minmax(0,600px) 350px}
   .navitem span.lbl,.me-chip .who,.me-chip .dots-x{display:none}
   .navitem{padding:12px}
@@ -343,26 +437,27 @@ html[data-motion="reduce"] *{scroll-behavior:auto!important;transition:none!impo
   .post-btn::after{content:"+";font-size:28px;font-weight:400}
   .me-chip{justify-content:center;padding:10px}
 }
-@media (max-width:1080px){
+@media (max-width:1000px){
   .app{grid-template-columns:88px minmax(0,600px)}
   .rightrail{display:none}
 }
 @media (max-width:700px){
   .chat-bar{bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  .mobile-actions{display:flex!important}
+  .mobile-actions{display:none!important}
+  .center>.composer{display:none}
   .app{grid-template-columns:minmax(0,1fr)}
   .leftnav{display:none}
   .center{border:0;padding-bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .mobile-head{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 2px}
   .mobile-head .logo-x{width:44px;height:44px;font-size:26px}
-  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--topbar);backdrop-filter:blur(12px);border-top:1px solid var(--border);padding:4px 6px calc(4px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  .bottomnav button{flex:1;display:grid;place-items:center;height:50px;border-radius:12px;position:relative;color:var(--text)}
+  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--bg);border-top:1px solid var(--border);padding:2px 4px calc(2px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .bottomnav button{flex:1;display:grid;place-items:center;height:52px;border-radius:12px;position:relative;color:var(--text)}
   .bottomnav button svg{width:26px;height:26px}
   .bottomnav button.active svg{stroke-width:2.6}
   .bottomnav .badge{position:absolute;top:3px;left:calc(50% + 4px);background:var(--blue);color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;padding:0 5px}
-  .fab{display:grid;place-items:center;position:fixed;right:18px;bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:61;width:58px;height:58px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .fab{display:grid;place-items:center;position:fixed;right:16px;bottom:calc(72px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:61;width:56px;height:56px;border-radius:50%;background:var(--blue);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
   .composer textarea{font-size:18px}
-  .composer{padding:12px 12px 8px;gap:10px}
+  .composer{padding:12px 16px 8px;gap:12px}
   .composer-bar{gap:0}
   .composer-bar .tool{width:32px;height:34px}
   .composer-bar .tool svg{width:18px;height:18px}
@@ -374,8 +469,8 @@ html[data-motion="reduce"] *{scroll-behavior:auto!important;transition:none!impo
   .act{padding:6px 2px;font-size:12px;gap:1px}
   .act svg{width:17px;height:17px}
   .act .ic{width:27px;height:27px}
-  .post{padding:14px 12px 8px;gap:10px}
-  .cover{height:150px}
+  .post{padding:12px 16px 6px;gap:12px}
+  .cover{height:132px}
   .overlay{padding:0}
   .modal{max-width:none;min-height:100dvh;border-radius:0;max-height:none}
   #toastRoot{bottom:calc(140px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -699,7 +794,7 @@ function fmtTime(ts){
   ts=Number(ts);if(!isFinite(ts))return "ไม่ทราบเวลา";
   var d=Date.now()-ts,M=60000,H=3600000,D=86400000;
   if(d<-M)return "ในอนาคต";
-  if(d<M)return "เมื่อครู่";
+  if(d<M)return "ตอนนี้";
   if(d<H)return Math.floor(d/M)+" นาที";
   if(d<D)return Math.floor(d/H)+" ชม.";
   if(d<7*D)return Math.floor(d/D)+" วัน";
@@ -766,6 +861,9 @@ function ic(name){
     star:'<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
     dots:'<circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/>',
     image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>',
+    camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/>',
+    feather:'<path d="M20 4c-6 0-12 6-13 13l-2 3 3-2C15 17 20 11 20 4z"/><path d="M7 17c2-5 6-9 10-11"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
     smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2"/><circle cx="9" cy="9.5" r=".6" fill="currentColor"/><circle cx="15" cy="9.5" r=".6" fill="currentColor"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
     calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -786,7 +884,7 @@ function ic(name){
     pin:'<path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/>',
     list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/>',
     people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.6M18.5 14.8c1.7.8 2.7 2.4 3 5.2"/>',
-    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5l1.1 2.4 2.6-.7.9 2.5 2.7.3-.3 2.7 2.2 1.5-1.7 2.1 1.7 2.1-2.2 1.5.3 2.7-2.7.3-.9 2.5-2.6-.7L12 21.5l-1.1-2.4-2.6.7-.9-2.5-2.7-.3.3-2.7L2.8 12.8l1.7-2.1L2.8 8.6 5 7.1 4.7 4.4l2.7-.3.9-2.5 2.6.7z"/>',
     flag:'<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
     block:'<circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/>',
     edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -1098,8 +1196,8 @@ function renderNav(){
   });
   document.getElementById("bottomNav").innerHTML=bhtml;
   var fab=document.getElementById("fab");
-  fab.style.display=(ui.view==="chat"||ui.view==="grok")?"none":"";
-  fab.textContent=state.savedDraft?"✎":"+" ;
+  fab.style.display=(["chat","grok","messages","premium","settings","moderation"].indexOf(ui.view)>=0)?"none":"";
+  fab.innerHTML=ic("feather");
   fab.setAttribute("aria-label",state.savedDraft?"เขียนโพสต์ต่อจากฉบับร่าง":"เขียนโพสต์ใหม่");
 }
 
@@ -1214,8 +1312,8 @@ function composerHTML(idPrefix, placeholder){
   var community=draft.communityId?state.communities.filter(function(c){return c.id===draft.communityId;})[0]:null;
   var h='<div class="composer">'+avatarHTML(getUser(state.me.handle),40)+'<div class="body">';
   h+='<div class="audience-row">'
-    +'<button class="audience-btn" data-act="reply-permission">'+(draft.replyTo==="following"?"เฉพาะคนที่ติดตามกันตอบได้":draft.replyTo==="mentioned"?"เฉพาะคนที่ถูกกล่าวถึงตอบได้":"ทุกคนตอบได้")+' ▾</button>'
-    +'<button class="audience-btn" data-act="community-pick">'+(community?"ชุมชน: "+esc(community.name):"โพสต์ในฟีดหลัก")+' ▾</button>'
+    +'<button class="audience-btn" data-act="reply-permission" title="ใครตอบกลับได้">'+(draft.replyTo==="following"?"คนที่ติดตามกัน":draft.replyTo==="mentioned"?"คนที่ถูกกล่าวถึง":"ทุกคน")+' ▾</button>'
+    +'<button class="audience-btn" data-act="community-pick" title="โพสต์ไปที่">'+(community?esc(community.name):"ฟีดหลัก")+' ▾</button>'
     +(state.savedDraft?'<span style="color:var(--dim);font-size:13px;align-self:center">บันทึกฉบับร่างอัตโนมัติแล้ว</span><button class="audience-btn" data-act="draft-discard">ทิ้งฉบับร่าง</button>':"")
     +'</div>';
   if(draft.scheduleAt){
@@ -1278,20 +1376,20 @@ function postHTML(p, opts){
   var h='<article class="post" data-act="open-post" data-id="'+esc(p.id)+'">';
   h+='<button data-act="open-profile" data-handle="'+esc(p.handle)+'" aria-label="โปรไฟล์ '+esc(u.name)+'" style="padding:0;height:fit-content">'+avatarHTML(u,40)+'</button>';
   h+='<div class="body">';
-  if(opts.showPin&&state.pinnedPostId===p.id) h+='<div class="pin-line">📌 โพสต์ที่ปักหมุด</div>';
+  if(opts.showPin&&state.pinnedPostId===p.id) h+='<div class="pin-line">'+ic("pin")+'โพสต์ที่ปักหมุด</div>';
   if(p.reposted&&!p.mine) h+='<div class="reposted-note">'+ic("repost")+'คุณรีโพสต์</div>';
   h+='<div class="post-head"><button class="nm" data-act="open-profile" data-handle="'+esc(p.handle)+'" style="padding:0;min-height:0;text-align:left">'+esc(u.name)+'</button>'
     +(u.verified?verifiedBadge():"")
-    +'<span class="meta">@'+esc(u.handle)+' · '+fmtTime(p.ts)+'</span>'
+    +'<span class="meta"><span class="meta-h">@'+esc(u.handle)+'</span><span class="meta-t">· '+fmtTime(p.ts)+'</span></span>'
     +'<button class="dots" data-act="post-menu" data-id="'+esc(p.id)+'" aria-label="เมนูโพสต์">'+ic("dots")+'</button></div>';
   if(p.text) h+='<div class="post-text">'+richText(p.text)+'</div>';
-  if(p.communityId){var comm=state.communities.filter(function(c){return c.id===p.communityId;})[0];if(comm)h+='<div class="loc-line">👥 ชุมชน '+esc(comm.name)+'</div>';}
-  if(p.location) h+='<div class="loc-line">📍 '+esc(p.location)+'</div>';
+  if(p.communityId){var comm=state.communities.filter(function(c){return c.id===p.communityId;})[0];if(comm)h+='<div class="loc-line">'+ic("people")+'ชุมชน '+esc(comm.name)+'</div>';}
+  if(p.location) h+='<div class="loc-line">'+ic("pin")+esc(p.location)+'</div>';
   if(p.mediaList&&p.mediaList.length) h+='<div class="post-media" style="border:0;background:transparent">'+mediaListHTML(p.mediaList,false)+'</div>';
   else if(p.media) h+='<div class="post-media">'+mediaHTML(p.media)+'</div>';
   h+=pollHTML(p);
   if(p.quoteId) h+=quoteHTML(p.quoteId,false);
-  if(p.editedAt) h+='<div class="loc-line">แก้ไขแล้ว · '+(fmtTime(p.editedAt)==='เมื่อครู่'?'เมื่อครู่':fmtTime(p.editedAt)+'ที่แล้ว')+'</div>';
+  if(p.editedAt) h+='<div class="loc-line">แก้ไขแล้ว · '+(fmtTime(p.editedAt)==='ตอนนี้'?'ตอนนี้':fmtTime(p.editedAt)+'ที่แล้ว')+'</div>';
   h+='<div class="actions">'
     +'<button class="act" data-act="reply" data-id="'+esc(p.id)+'" aria-label="ตอบกลับ"><span class="ic">'+ic("reply")+'</span>'+(p.replies.length?fmtNum(p.replies.length):"")+'</button>'
     +'<button class="act repost'+(p.reposted?" on":"")+'" data-act="repost-menu" data-id="'+esc(p.id)+'" aria-label="รีโพสต์หรืออ้างอิง" aria-pressed="'+!!p.reposted+'"><span class="ic">'+ic("repost")+'</span>'+fmtNum(p.reposts)+'</button>'
@@ -1312,13 +1410,11 @@ function feedList(posts, emptyTitle, emptyBody, opts){
     return '<div class="empty"><h2>'+esc(emptyTitle)+'</h2><p>'+esc(emptyBody)+'</p></div>';
   return posts.map(function(p){ return postHTML(p,opts); }).join("");
 }
-function topbar(title, sub, back){
-  var me=getUser(state.me.handle);
+function topbar(title, sub, back, rightHtml){
   return '<div class="topbar"><div class="row">'
     +(back?'<button class="iconbtn" data-act="back" aria-label="ย้อนกลับ">'+ic("back")+'</button>':"")
     +'<div style="flex:1;min-width:0"><h1>'+esc(title)+'</h1>'+(sub?'<div class="sub">'+esc(sub)+'</div>':"")+'</div>'
-    +'<span class="mobile-actions"><button data-act="nav" data-view="profile" aria-label="โปรไฟล์ของฉัน" style="padding:0">'+avatarHTML(me,34)+'</button>'
-    +'<button class="iconbtn" data-act="more-menu" aria-label="เพิ่มเติม">'+ic("dots")+'</button></span>'
+    +(rightHtml||"")
     +'</div></div>';
 }
 function mobileHead(){
@@ -1369,10 +1465,11 @@ function searchMatchesPost(p,q){
 }
 function viewExplore(){
   var q=ui.query.trim().toLowerCase();
-  var h=topbar("สำรวจ");
-  h+='<div class="searchbox search-big" style="position:static">'+ic("search")
-    +'<input id="exploreSearch" type="search" placeholder="ค้นหาโพสต์ ชื่อ หรือ @ผู้ใช้" value="'+esc(ui.query)+'" aria-label="ค้นหา" autocomplete="off">'
-    +(ui.query?'<button class="clear-search" data-act="search-clear" aria-label="ล้างคำค้น">✕</button>':"")+'</div>';
+  var h='<div class="topbar"><div class="explore-head"><button data-act="nav" data-view="profile" aria-label="โปรไฟล์ของฉัน" style="padding:0">'+avatarHTML(getUser(state.me.handle),34)+'</button>'
+    +'<div class="searchbox">'+ic("search")
+    +'<input id="exploreSearch" type="search" placeholder="ค้นหา" value="'+esc(ui.query)+'" aria-label="ค้นหา" autocomplete="off">'
+    +(ui.query?'<button class="clear-search" data-act="search-clear" aria-label="ล้างคำค้น">✕</button>':"")+'</div>'
+    +'<button class="iconbtn" data-act="nav" data-view="settings" aria-label="การตั้งค่า">'+ic("gear")+'</button></div></div>';
   var etabs=[["foryou","สำหรับคุณ"],["trending","กำลังมาแรง"],["people","ผู้ใช้"],["media","สื่อ"]];
   h+='<div class="tabs" role="tablist" aria-label="หมวดสำรวจ" style="border-bottom:1px solid var(--border);overflow-x:auto">'+etabs.map(function(t){
     return '<button class="tab'+(ui.exploreTab===t[0]?" on":"")+'" data-act="explore-tab" data-tab="'+t[0]+'" role="tab" aria-selected="'+(ui.exploreTab===t[0])+'" tabindex="'+(ui.exploreTab===t[0]?"0":"-1")+'" style="min-width:76px">'+t[1]+'</button>';
@@ -1388,11 +1485,11 @@ function viewExplore(){
       trends.forEach(function(t){
         h+='<button class="trend" data-act="trend" data-q="'+esc(t.name)+'"><div class="cat">'+esc(t.cat)+'</div><div class="name">'+esc(t.name)+'</div><div class="cnt">'+esc(t.cnt)+'</div></button>';
       });
-    }else h+='<div class="empty"><h2>ยังไม่มีเทรนด์</h2><p>เมื่อมีโพสต์ที่ใช้แฮชแท็ก เทรนด์จริงจะแสดงที่นี่</p></div>';
+    }else h+='<div class="empty"><h2>ยังไม่มีเทรนด์</h2><p>แฮชแท็กที่กำลังมาแรงจะแสดงที่นี่</p></div>';
     h+='</section>';
     var people=Object.keys(USERS).filter(function(handle){return handle!==state.me.handle&&state.blocked.indexOf(handle)<0;}).slice(0,5);
     h+='<h2 style="font-size:20px;margin:18px 16px 4px">แนะนำให้ติดตาม</h2>';
-    h+=people.length?people.map(whoRow).join(""):'<div class="empty"><h2>ยังไม่มีบัญชีอื่น</h2><p>เมื่อมีผู้ใช้สมัครเพิ่ม บัญชีจริงจะแสดงที่นี่</p></div>';
+    h+=people.length?people.map(whoRow).join(""):'<div class="empty"><h2>ยังไม่มีบัญชีอื่น</h2><p>บัญชีที่แนะนำจะแสดงที่นี่</p></div>';
     var popular=visiblePosts().slice().sort(function(a,b){return (b.likes+b.reposts*2)-(a.likes+a.reposts*2);}).slice(0,5);
     if(ui.exploreTab==="media")popular=visiblePosts().filter(function(post){return post.mediaList&&post.mediaList.length;}).slice(0,10);
     h+='<h2 style="font-size:20px;margin:18px 16px 4px">'+(ui.exploreTab==="media"?"สื่อล่าสุด":"โพสต์ยอดนิยม")+'</h2>';
@@ -1424,8 +1521,9 @@ function viewExplore(){
 }
 
 function viewNotifs(){
-  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>การแจ้งเตือน</h1><div class="sub">'+unreadCount()+' รายการยังไม่อ่าน</div></div>'
-    +(unreadCount()?'<button class="btn-ghost" data-act="notif-read-all">อ่านทั้งหมด</button>':"")+'</div>';
+  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>การแจ้งเตือน</h1></div>'
+    +(unreadCount()?'<button class="audience-btn" data-act="notif-read-all">อ่านทั้งหมด</button>':"")
+    +'<button class="iconbtn" data-act="nav" data-view="settings" aria-label="การตั้งค่าการแจ้งเตือน">'+ic("gear")+'</button></div>';
   var ntabs=[["all","ทั้งหมด"],["verified","ยืนยันแล้ว"],["mentions","การกล่าวถึง"]];
   h+='<div class="tabs" role="tablist" aria-label="ตัวกรองการแจ้งเตือน" style="border-bottom:1px solid var(--border)">'+ntabs.map(function(t){
     return '<button class="tab'+(ui.notifTab===t[0]?" on":"")+'" data-act="notif-tab" data-tab="'+t[0]+'" role="tab" aria-selected="'+(ui.notifTab===t[0])+'" tabindex="'+(ui.notifTab===t[0]?"0":"-1")+'">'+t[1]+'</button>';
@@ -1435,17 +1533,18 @@ function viewNotifs(){
     if(ui.notifTab==="verified")return n.verified||(n.handle&&getUser(n.handle).verified);
     return true;
   });
-  if(!list.length)return h+'<div class="empty"><h2>ยังไม่มีการแจ้งเตือนในหมวดนี้</h2><p>เมื่อมีคนถูกใจ ติดตาม กล่าวถึง หรือตอบกลับ จะแสดงที่นี่</p></div>';
+  if(!list.length)return h+'<div class="empty"><h2>ยังไม่มีการแจ้งเตือน</h2><p>การถูกใจ การติดตาม และการตอบกลับจะแสดงที่นี่</p></div>';
   h+=list.slice().sort(function(a,b){return b.ts-a.ts;}).map(function(n){
     return '<button class="listrow" data-act="notif-open" data-id="'+esc(n.id)+'" aria-label="'+esc(n.text)+(n.read?"":" ยังไม่อ่าน")+'"><span class="notif-ic" aria-hidden="true">'+esc(n.icon)+'</span>'
-      +'<span class="grow"><span style="display:block;'+(n.read?"":"font-weight:700")+'">'+esc(n.text)+'</span><span class="d" style="display:block">'+(fmtTime(n.ts)==="เมื่อครู่"?"เมื่อครู่":fmtTime(n.ts)+"ที่แล้ว")+'</span></span>'
+      +'<span class="grow"><span style="display:block;'+(n.read?"":"font-weight:700")+'">'+esc(n.text)+'</span><span class="d" style="display:block">'+(fmtTime(n.ts)==="ตอนนี้"?"ตอนนี้":fmtTime(n.ts)+"ที่แล้ว")+'</span></span>'
       +(!n.read?'<span class="unread-dot" aria-hidden="true"></span>':"")+'</button>';
   }).join("");
   return h;
 }
 
 function viewMessages(){
-  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>ข้อความ</h1><div class="sub">'+unreadMessageCount()+' ข้อความยังไม่อ่าน</div></div>'
+  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>ข้อความ</h1></div>'
+    +'<button class="iconbtn" data-act="nav" data-view="settings" aria-label="การตั้งค่าข้อความ">'+ic("gear")+'</button>'
     +'<button class="iconbtn" data-act="message-new" aria-label="ข้อความใหม่">'+ic("edit")+'</button></div></div>';
   h+='<div class="searchbox inline-search">'+ic("search")+'<input id="messageSearch" type="search" placeholder="ค้นหาข้อความ" value="'+esc(ui.messageQuery)+'" aria-label="ค้นหาข้อความ" autocomplete="off">'
     +(ui.messageQuery?'<button class="clear-search" data-act="message-search-clear" aria-label="ล้างคำค้นข้อความ">✕</button>':"")+'</div>';
@@ -1456,7 +1555,7 @@ function viewMessages(){
   }).slice().sort(function(a,b){
     var at=a.msgs.length?a.msgs[a.msgs.length-1].ts:0,bt=b.msgs.length?b.msgs[b.msgs.length-1].ts:0;return bt-at;
   });
-  if(!convos.length)h+='<div class="empty"><h2>'+(mq?"ไม่พบข้อความ":"ยังไม่มีบทสนทนา")+'</h2><p>'+(mq?"ลองค้นด้วยชื่อผู้ใช้หรือคำในบทสนทนา":"เริ่มบทสนทนากับผู้ใช้จริงได้จากปุ่มข้อความใหม่")+'</p></div>';
+  if(!convos.length)h+='<div class="empty"><h2>'+(mq?"ไม่พบข้อความ":"ยังไม่มีบทสนทนา")+'</h2><p>'+(mq?"ลองค้นด้วยชื่อผู้ใช้หรือคำในบทสนทนา" :"แตะไอคอนข้อความใหม่เพื่อเริ่มบทสนทนา")+'</p></div>';
   h+=convos.map(function(c){
     var u=getUser(c.handle),last=c.msgs[c.msgs.length-1];
     var unread=c.msgs.filter(function(m){return m.from==="them"&&m.read===false;}).length;
@@ -1511,14 +1610,14 @@ function viewBookmarks(){
   var posts=state.posts.filter(function(p){
     return p.bookmarked&&!p.hidden&&(!q||searchMatchesPost(p,q));
   }).sort(function(a,b){return b.ts-a.ts;});
-  return topbar("บุ๊กมาร์ก","@"+state.me.handle+" · "+posts.length+" รายการ")
+  return topbar("บุ๊กมาร์ก","@"+state.me.handle,true,'<button class="iconbtn" data-act="more-menu" aria-label="เพิ่มเติม">'+ic("dots")+'</button>')
     +'<div class="searchbox inline-search">'+ic("search")+'<input id="bookmarkSearch" type="search" placeholder="ค้นหาบุ๊กมาร์ก" value="'+esc(ui.bookmarkQuery)+'" aria-label="ค้นหาบุ๊กมาร์ก" autocomplete="off">'
     +(ui.bookmarkQuery?'<button class="clear-search" data-act="bookmark-search-clear" aria-label="ล้างคำค้นบุ๊กมาร์ก">✕</button>':"")+'</div>'
     +feedList(posts,q?"ไม่พบบุ๊กมาร์กที่ค้นหา":"บันทึกโพสต์ไว้ดูภายหลัง",q?"ลองใช้คำค้นอื่นหรือล้างคำค้น":"แตะไอคอนบุ๊กมาร์กใต้โพสต์ที่ชอบ แล้วจะมาเก็บไว้ที่นี่");
 }
 
 function viewScheduled(){
-  var h=topbar("โพสต์ที่ตั้งเวลา", state.scheduled.length?state.scheduled.length+" รายการในคิว":"ยังไม่มีรายการในคิว");
+  var h=topbar("โพสต์ที่ตั้งเวลา","",true);
   h+='<div class="sim-banner">'+(cloud.user?'โพสต์ตั้งเวลาจะเผยแพร่จากเซิร์ฟเวอร์แม้ปิดเว็บอยู่':'เข้าสู่ระบบเพื่อให้โพสต์ตั้งเวลาเผยแพร่แม้ปิดเว็บอยู่')+' เวลาแสดงตามเขตเวลาของเครื่องนี้</div>';
   if(!state.scheduled.length)
     return h+'<div class="empty"><h2>คิวยังว่าง</h2><p>เขียนโพสต์แล้วแตะไอคอนนาฬิกาในช่องเขียนโพสต์ เพื่อเลือกวันและเวลาเผยแพร่</p>'
@@ -1527,7 +1626,7 @@ function viewScheduled(){
     return '<div class="post" style="cursor:default">'+avatarHTML(getUser(state.me.handle),40)
       +'<div class="body"><div class="sched-banner" style="padding-top:0">'+ic("calendar")+'<span>'+esc(fmtDateTime(s.at))+(s.at<=Date.now()?(cloud.user?' · ถึงเวลาแล้ว รอ server cron เผยแพร่':' · เลยเวลาแล้ว จะเผยแพร่เมื่อตรวจคิว'):' · '+fmtRemaining(s.at))+'</span></div>'
       +(s.text?'<div class="post-text">'+richText(s.text)+'</div>':"")
-      +(s.location?'<div class="loc-line">📍 '+esc(s.location)+'</div>':"")
+      +(s.location?'<div class="loc-line">'+ic("pin")+esc(s.location)+'</div>':"")
       +(s.mediaList&&s.mediaList.length?mediaListHTML(s.mediaList,false):s.media?'<div class="post-media">'+mediaHTML(s.media)+'</div>':"")
       +(s.poll?'<div class="poll-meta">โพล: '+s.poll.options.map(esc).join(" / ")+'</div>':"")
       +(s.quoteId?quoteHTML(s.quoteId,true):"")
@@ -1548,15 +1647,12 @@ function viewProfile(){
   else{
     var ch=mine?state.me.coverHue:u.hue;
     coverStyle='background:linear-gradient(120deg,hsl('+ch+',65%,32%),hsl('+((ch+70)%360)+',75%,45%))';
-    coverInner='<div style="position:absolute;inset:0;'+coverStyle+'"></div>'
-      +'<svg viewBox="0 0 800 200" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">'
-      +'<circle cx="660" cy="40" r="90" fill="rgba(255,255,255,.14)"/><circle cx="120" cy="180" r="120" fill="rgba(0,0,0,.16)"/>'
-      +'<path d="M0 200 L220 90 L400 160 L580 70 L800 200 Z" fill="rgba(0,0,0,.22)"/></svg>';
+    coverInner='<div style="position:absolute;inset:0;'+coverStyle+'"></div>';
   }
   var myPosts=visiblePosts().filter(function(p){return p.handle===handle;});
   var h=topbar(u.name, fmtNum(myPosts.length)+" โพสต์", !mine);
   h+='<div class="cover">'+coverInner+'</div>';
-  h+='<div class="profile-head"><div class="toprow"><span class="profile-ava">'+avatarHTML(u,128)+'</span>'
+  h+='<div class="profile-head"><div class="toprow"><span class="profile-ava">'+avatarHTML(u,96)+'</span>'
     +(mine?'<button class="btn-ghost" data-act="edit-profile">แก้ไขโปรไฟล์</button>'
       :'<span style="display:flex;gap:8px;align-items:center"><button class="iconbtn" data-act="profile-message" data-handle="'+esc(handle)+'" aria-label="ส่งข้อความ" style="border:1px solid var(--border)">'+ic("mail")+'</button>'
       +'<button class="iconbtn" data-act="profile-menu" data-handle="'+esc(handle)+'" aria-label="ตัวเลือกโปรไฟล์" style="border:1px solid var(--border)">'+ic("dots")+'</button>'+followBtn(handle)+'</span>')
@@ -1564,10 +1660,10 @@ function viewProfile(){
     +'<h2>'+esc(u.name)+(u.verified?" "+verifiedBadge():"")+'</h2><div class="hd">@'+esc(u.handle)+'</div>'
     +(u.bio?'<div class="profile-bio">'+richText(u.bio)+'</div>':"")
     +'<div class="profile-meta">'
-    +((mine?state.me.location:u.location)?'<span>📍 '+esc(mine?state.me.location:u.location)+'</span>':"")
-    +((mine?state.me.website:u.website)?(safeWebsite(mine?state.me.website:u.website)?'<span>🔗 <a href="'+esc(safeWebsite(mine?state.me.website:u.website))+'" target="_blank" rel="noopener noreferrer">'+esc(mine?state.me.website:u.website)+'</a></span>':'<span>🔗 '+esc(mine?state.me.website:u.website)+'</span>'):"")
-    +(mine?'<span>📅 เข้าร่วมเมื่อ '+esc(state.me.joined)+'</span>':"")
-    +(mine&&isPremiumActive()?'<span style="color:var(--gold)">⭐ Premium</span>':"")+'</div>'
+    +((mine?state.me.location:u.location)?'<span>'+ic("pin")+esc(mine?state.me.location:u.location)+'</span>':"")
+    +((mine?state.me.website:u.website)?(safeWebsite(mine?state.me.website:u.website)?'<span>'+ic("link")+'<a href="'+esc(safeWebsite(mine?state.me.website:u.website))+'" target="_blank" rel="noopener noreferrer">'+esc(mine?state.me.website:u.website)+'</a></span>':'<span>'+ic("link")+esc(mine?state.me.website:u.website)+'</span>'):"")
+    +(mine&&state.me.joined?'<span>'+ic("calendar")+'เข้าร่วมเมื่อ '+esc(state.me.joined)+'</span>':"")
+    +(mine&&isPremiumActive()?'<span>'+verifiedBadge()+' Premium</span>':"")+'</div>'
     +'<div class="counts"><button data-act="connections" data-kind="following" data-handle="'+esc(handle)+'" style="padding:0;min-height:0"><b>'+fmtNum(mine?state.me.following.length:((cloud.followingByHandle&&cloud.followingByHandle[handle])||0))+'</b> <span style="color:var(--dim)">กำลังติดตาม</span></button>'
     +'<button data-act="connections" data-kind="followers" data-handle="'+esc(handle)+'" style="padding:0;min-height:0"><b>'+fmtNum(u.followers+(mine?0:(isFollowing(handle)?1:0)))+'</b> <span style="color:var(--dim)">ผู้ติดตาม</span></button></div></div>';
   if(!mine&&state.blocked.indexOf(handle)>=0)
@@ -1597,7 +1693,7 @@ function viewPostDetail(){
   var allowed=canReply(p);
   var h=topbar("โพสต์","",true)+postHTML(p)
     +'<div class="detail-meta">'+esc(fmtDateTime(p.ts))+' · <b style="color:var(--text)">'+fmtNum(p.views)+'</b> การดู'
-    +(p.replyTo&&p.replyTo!=="everyone"?' · '+(p.replyTo==="following"?"เฉพาะคนที่ติดตามกันตอบได้":"เฉพาะคนที่ถูกกล่าวถึงตอบได้"):"")+'</div>';
+    +(p.replyTo&&p.replyTo!=="everyone"?' · '+(p.replyTo==="following"?"คนที่ติดตามกัน":"คนที่ถูกกล่าวถึง"):"")+'</div>';
   if(allowed){
     h+='<div style="border-bottom:1px solid var(--border);padding:12px 16px;display:flex;gap:12px;align-items:flex-start">'
       +avatarHTML(getUser(state.me.handle),40)
@@ -1613,7 +1709,7 @@ function viewPostDetail(){
       var ru=getUser(r.handle);
       return '<div class="post" style="cursor:default"><button data-act="open-profile" data-handle="'+esc(r.handle)+'" style="padding:0;height:fit-content" aria-label="โปรไฟล์ '+esc(ru.name)+'">'+avatarHTML(ru,40)+'</button>'
         +'<div class="body"><div class="post-head"><button class="nm" data-act="open-profile" data-handle="'+esc(r.handle)+'" style="padding:0;min-height:0;text-align:left">'+esc(ru.name)+'</button>'
-        +(ru.verified?verifiedBadge():"")+'<span class="meta">@'+esc(ru.handle)+' · '+fmtTime(r.ts)+'</span></div>'
+        +(ru.verified?verifiedBadge():"")+'<span class="meta"><span class="meta-h">@'+esc(ru.handle)+'</span><span class="meta-t">· '+fmtTime(r.ts)+'</span></span></div>'
         +'<div class="post-text">'+richText(r.text)+'</div>'
         +'<div class="actions"><button class="act like'+(r.liked?" on":"")+'" data-act="reply-like" data-id="'+esc(p.id)+'" data-msg="'+esc(r.id)+'" aria-pressed="'+!!r.liked+'" aria-label="ถูกใจการตอบกลับ"><span class="ic">'+ic("heart")+'</span>'+fmtNum(r.likes||0)+'</button>'
         +(r.handle===state.me.handle?'<button class="act" data-act="reply-delete" data-id="'+esc(p.id)+'" data-msg="'+esc(r.id)+'" aria-label="ลบการตอบกลับของฉัน"><span class="ic">'+ic("trash")+'</span>ลบ</button>':"")
@@ -1627,8 +1723,8 @@ function viewPostDetail(){
 
 function viewGrok(){
   var aiReady=cloud.providerStatus.ai==="configured";
-  var h=topbar("ผู้ช่วย AI",aiReady?"AI เชื่อมแล้ว":"รอเชื่อม AI");
-  h+='<div class="sim-banner">'+(aiReady?'<b>AI เชื่อมแล้ว:</b> คำตอบมาจากผู้ให้บริการ AI ที่ผู้ดูแลตั้งค่าไว้':'<b>AI ภายนอกยังไม่เชื่อม:</b> ตอนนี้ผู้ช่วยตอบจากโพสต์ในฟีดนี้เท่านั้น ผู้ดูแลต้องตั้งค่า AI ก่อนจึงจะใช้โมเดลภายนอกได้')+'</div>';
+  var h=topbar("ผู้ช่วย AI","");
+  if(!aiReady)h+='<div class="sim-banner">AI ภายนอกยังไม่เชื่อม ผู้ช่วยตอบจากโพสต์ในฟีดนี้เท่านั้น</div>';
   h+='<div class="section-pad" style="padding-bottom:0"><button class="btn-ghost" data-act="ai-provider-check">ตรวจสถานะ AI</button></div>';
   h+='<div class="chips">'
     +["สรุปฟีดวันนี้ให้หน่อย","มีเทรนด์อะไรบ้าง","โพสต์ไหนได้รับความนิยมสุด","ค้นหาเรื่องเว็บจริง"].map(function(q){
@@ -1669,12 +1765,12 @@ function viewPremium(){
   var ent=cloud.premiumEntitlement||{};
   var receiver=(cloud.premiumStatus&&cloud.premiumStatus.receiverPhone)||"0969732390";
   var stripeReady=cloud.stripeStatus&&cloud.stripeStatus.configured;
-  var h=topbar("Premium",active?"ใช้งานอยู่":"99 บาท / 30 วัน");
+  var h=topbar("Premium","",true);
   if(!cloud.user){
     h+='<div class="empty"><h2>เข้าสู่ระบบเพื่อสมัคร Premium</h2><p>Premium ผูกกับบัญชีของคุณและ sync ข้ามเครื่อง</p>'
       +'<button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button></div>';
   }else if(active){
-    h+='<div class="section-pad"><h2 style="margin-top:0">Premium ใช้งานอยู่ ⭐</h2>'
+    h+='<div class="section-pad"><h2 style="margin-top:0">Premium ใช้งานอยู่</h2>'
       +'<p style="color:var(--dim)">ใช้ได้ถึง '+esc(fmtDateTime(Date.parse(ent.valid_until)))
       +' · '+esc(premiumSourceText(ent.source))
       +(ent.cancel_at_period_end?" · ยกเลิกแล้ว ใช้ได้จนถึงวันหมดอายุ":"")+'</p>'
@@ -1716,8 +1812,8 @@ function viewPremium(){
 
 function viewLists(){
   var q=(ui.listQuery||"").trim().toLowerCase();
-  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>รายการ</h1><div class="sub">@'+esc(state.me.handle)+'</div></div>'
-    +'<button class="iconbtn" data-act="list-new" aria-label="สร้างรายการใหม่">'+ic("list")+'</button></div></div>';
+  var h='<div class="topbar"><div class="row"><button class="iconbtn" data-act="back" aria-label="ย้อนกลับ">'+ic("back")+'</button><div style="flex:1"><h1>รายการ</h1><div class="sub">@'+esc(state.me.handle)+'</div></div>'
+    +'<button class="iconbtn" data-act="list-new" aria-label="สร้างรายการใหม่">'+ic("plus")+'</button></div></div>';
   h+='<div class="searchbox inline-search">'+ic("search")+'<input id="listSearch" type="search" placeholder="ค้นหารายการ" value="'+esc(ui.listQuery||"")+'" aria-label="ค้นหารายการ" autocomplete="off">'
     +(q?'<button class="clear-search" data-act="list-search-clear" aria-label="ล้างคำค้นรายการ">✕</button>':"")+'</div>';
   var lists=state.lists.filter(function(l){return !q||l.name.toLowerCase().indexOf(q)>=0||(l.desc||"").toLowerCase().indexOf(q)>=0;})
@@ -1725,7 +1821,7 @@ function viewLists(){
   if(!lists.length)return h+'<div class="empty"><h2>'+(q?"ไม่พบรายการ":"ยังไม่มีรายการ")+'</h2><p>'+(q?"ลองค้นด้วยชื่อรายการอื่น":"สร้างรายการเพื่อจัดกลุ่มบัญชีและดูฟีดเฉพาะกลุ่ม")+'</p><button class="btn-blue" data-act="list-new">สร้างรายการ</button></div>';
   h+='<div class="card-grid">'+lists.map(function(l){
     return '<section class="info-card"><div class="community-cover" style="background:linear-gradient(120deg,hsl(210,70%,35%),hsl(280,75%,45%))"></div>'
-      +'<h3>'+esc(l.name)+(l.private?' 🔒':"")+(l.pinned?' 📌':"")+'</h3><p>'+esc(l.desc||"")+'<br>'+l.members.length+' สมาชิก</p>'
+      +'<h3>'+esc(l.name)+(l.private?' · ส่วนตัว':"")+(l.pinned?' · ปักหมุด':"")+'</h3><p>'+esc(l.desc||"")+'<br>'+l.members.length+' สมาชิก</p>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-blue" data-act="list-open" data-id="'+esc(l.id)+'">ดูฟีดรายการ</button>'
       +'<button class="btn-ghost" data-act="list-pin" data-id="'+esc(l.id)+'" aria-pressed="'+!!l.pinned+'">'+(l.pinned?"เลิกปักหมุด":"ปักหมุด")+'</button>'
       +'<button class="btn-ghost" data-act="list-edit" data-id="'+esc(l.id)+'">แก้ไข</button>'
@@ -1744,15 +1840,15 @@ function viewListDetail(){
 }
 function communityCard(c){
   return '<section class="info-card"><div class="community-cover" style="background:linear-gradient(120deg,hsl('+(+c.hue||210)+',70%,32%),hsl('+(((+c.hue||210)+70)%360)+',78%,45%))">'
-    +'<span style="position:absolute;left:14px;bottom:10px;font-size:30px">👥</span></div>'
+    +'</div>'
     +'<h3>'+esc(c.name)+'</h3><p>'+esc(c.desc)+'<br>'+fmtNum(c.members+(c.joined?1:0))+' สมาชิก</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-blue" data-act="community-open" data-id="'+esc(c.id)+'">เปิดชุมชน</button>'
     +'<button class="'+(c.joined?"btn-following":"btn-follow")+'" data-act="community-join" data-id="'+esc(c.id)+'" aria-pressed="'+!!c.joined+'">'+(c.joined?"เข้าร่วมแล้ว":"เข้าร่วม")+'</button></div></section>';
 }
 function viewCommunities(){
   var cq=(ui.communityQuery||"").trim().toLowerCase();
-  var h='<div class="topbar"><div class="row"><div style="flex:1"><h1>ชุมชน</h1><div class="sub">ชุมชนของผู้ใช้ในเว็บนี้</div></div>'
-    +'<button class="iconbtn" data-act="community-new" aria-label="สร้างชุมชน">'+ic("people")+'</button></div></div>';
+  var h='<div class="topbar"><div class="row"><button class="iconbtn" data-act="back" aria-label="ย้อนกลับ">'+ic("back")+'</button><div style="flex:1"><h1>ชุมชน</h1></div>'
+    +'<button class="iconbtn" data-act="community-new" aria-label="สร้างชุมชน">'+ic("plus")+'</button></div></div>';
   h+='<div class="searchbox inline-search">'+ic("search")+'<input id="communitySearch" type="search" placeholder="ค้นหาชุมชน" value="'+esc(ui.communityQuery||"")+'" aria-label="ค้นหาชุมชน" autocomplete="off">'
     +(cq?'<button class="clear-search" data-act="community-search-clear" aria-label="ล้างคำค้นชุมชน">✕</button>':"")+'</div>';
   var visibleCommunities=state.communities.filter(function(c){return !cq||c.name.toLowerCase().indexOf(cq)>=0||c.desc.toLowerCase().indexOf(cq)>=0;});
@@ -1761,7 +1857,7 @@ function viewCommunities(){
   if(joined.length)h+='<h2 style="margin:18px 16px 0">ชุมชนของคุณ</h2><div class="card-grid">'+joined.map(communityCard).join("")+'</div>';
   h+='<h2 style="margin:18px 16px 0">ค้นพบชุมชน</h2>';
   h+=discover.length?'<div class="card-grid">'+discover.map(communityCard).join("")+'</div>'
-    :'<div class="empty"><h2>'+(cq?'ไม่พบชุมชน':'ยังไม่มีชุมชนให้ค้นพบ')+'</h2><p>'+(cq?'ลองค้นด้วยชื่อหรือคำอธิบายอื่น':'สร้างชุมชนแรกของคุณได้จากปุ่มด้านบน')+'</p></div>';
+    :'<div class="empty"><h2>'+(cq?'ไม่พบชุมชน':'ยังไม่มีชุมชนให้ค้นพบ')+'</h2><p>'+(cq?'ลองค้นด้วยชื่อหรือคำอธิบายอื่น':'แตะ + เพื่อสร้างชุมชนแรก')+'</p></div>';
   return h;
 }
 function viewCommunity(){
@@ -1787,17 +1883,17 @@ function settingSeg(key,options){
 }
 function viewSettings(){
   var st=state.settings;
-  var h=topbar("การตั้งค่า","บัญชี การแสดงผล ความเป็นส่วนตัว และข้อมูล");
+  var h=topbar("การตั้งค่า","",true);
   h+=cloudAccountHTML();
   h+=pushSettingsHTML();
   if(cloud.isModerator)h+='<div class="setting-row"><div><h3>คิวดูแลเนื้อหา</h3><p>คุณมีสิทธิ์ผู้ดูแล เปิดรายการรายงานจากผู้ใช้จริง</p></div><button class="btn-blue" data-act="nav" data-view="moderation">เปิดคิวรายงาน'+(cloud.reports.filter(function(r){return r.status==="open"||r.status==="reviewing";}).length?' ('+cloud.reports.filter(function(r){return r.status==="open"||r.status==="reviewing";}).length+')':'')+'</button></div>';
-  h+='<div class="setting-row"><div><h3>ธีมพื้นหลัง</h3><p>ดำสนิท สลัว หรือสว่าง</p></div>'
+  h+='<div class="setting-row"><div><h3>ธีมพื้นหลัง</h3></div>'
     +settingSeg("theme",[["black","ดำ"],["dim","สลัว"],["light","สว่าง"]])+'</div>';
-  h+='<div class="setting-row"><div><h3>สีเน้น</h3><p>ใช้กับปุ่ม ลิงก์ และสถานะที่เลือก</p></div><div style="display:flex;gap:10px">'
+  h+='<div class="setting-row"><div><h3>สีเน้น</h3></div><div style="display:flex;gap:10px">'
     +[["blue","#1d9bf0"],["purple","#7856ff"],["green","#00ba7c"],["pink","#f91880"],["orange","#ff7a00"]].map(function(a){
       return '<button class="swatch'+(st.accent===a[0]?" on":"")+'" data-act="setting-set" data-key="accent" data-value="'+a[0]+'" aria-label="สีเน้น '+a[0]+'" aria-pressed="'+(st.accent===a[0])+'" style="background:'+a[1]+'"></button>';
     }).join("")+'</div></div>';
-  h+='<div class="setting-row"><div><h3>ขนาดตัวอักษร</h3><p>ปรับขนาดข้อความหลักทั้งเว็บ</p></div>'
+  h+='<div class="setting-row"><div><h3>ขนาดตัวอักษร</h3></div>'
     +settingSeg("fontScale",[[0.92,"เล็ก"],[1,"ปกติ"],[1.12,"ใหญ่"],[1.25,"ใหญ่มาก"]])+'</div>';
   h+='<div class="setting-row"><div><h3>ลดการเคลื่อนไหว</h3><p>หยุดแอนิเมชันและ GIF</p></div>'
     +'<button class="switch'+(st.reduceMotion?" on":"")+'" data-act="setting-toggle" data-key="reduceMotion" role="switch" aria-checked="'+!!st.reduceMotion+'" aria-label="ลดการเคลื่อนไหว"></button></div>';
@@ -2150,7 +2246,7 @@ function processOneFile(file,mode){
 
 /* ---------------- modals ---------------- */
 function openComposeModal(keep){
-  openModal(modalHead("เขียนโพสต์")+composerHTML("modal"),true);
+  openModal(modalHead("")+composerHTML("modal"),true);
   syncComposer();
 }
 function canReply(p){
@@ -2208,34 +2304,43 @@ function captureEdit(){
 }
 function openEditProfile(){
   if(!editTmp)editTmp={name:state.me.name,handle:state.me.handle,bio:state.me.bio,hue:state.me.hue,coverHue:state.me.coverHue,location:state.me.location||"",website:state.me.website||"",avatar:state.me.avatar,coverImg:state.me.coverImg};
-  var me=Object.assign({},getUser(state.me.handle),{avatar:editTmp.avatar});
+  var me=Object.assign({},getUser(state.me.handle),{avatar:editTmp.avatar,hue:editTmp.hue,name:editTmp.name||state.me.name});
   var hues=HUES.map(function(h){
-    return '<button class="hue-dot'+(editTmp.hue===h?" on":"")+'" data-act="hue-pick" data-hue="'+h+'" aria-label="สีโปรไฟล์ '+h+'" aria-pressed="'+(editTmp.hue===h)+'" '
+    return '<button type="button" class="hue-dot'+(editTmp.hue===h?" on":"")+'" data-act="hue-pick" data-hue="'+h+'" aria-label="สีโปรไฟล์สำรอง" aria-pressed="'+(editTmp.hue===h)+'" '
       +'style="background:linear-gradient(135deg,hsl('+h+',72%,52%),hsl('+((h+55)%360)+',78%,38%))"></button>';
   }).join("");
   var coverHues=HUES.map(function(h){
-    return '<button class="hue-dot'+(editTmp.coverHue===h?" on":"")+'" data-act="cover-hue-pick" data-hue="'+h+'" aria-label="สีภาพปก '+h+'" aria-pressed="'+(editTmp.coverHue===h)+'" '
+    return '<button type="button" class="hue-dot'+(editTmp.coverHue===h?" on":"")+'" data-act="cover-hue-pick" data-hue="'+h+'" aria-label="สีภาพปกสำรอง" aria-pressed="'+(editTmp.coverHue===h)+'" '
       +'style="background:linear-gradient(120deg,hsl('+h+',65%,32%),hsl('+((h+70)%360)+',75%,45%))"></button>';
   }).join("");
-  openModal(modalHead("แก้ไขโปรไฟล์",'<button class="btn-post" data-act="edit-save">บันทึก</button>')
-    +'<div class="m-body">'
-    +'<div style="display:flex;gap:16px;align-items:center;margin:8px 0 4px">'+avatarHTML(me,72)
-    +'<div style="display:flex;flex-direction:column;gap:8px">'
-    +'<button class="btn-ghost" data-act="edit-avatar">อัปโหลดรูปโปรไฟล์</button>'
-    +(editTmp.avatar?'<button class="btn-ghost" data-act="edit-avatar-remove">ใช้ภาพตัวอักษรแทน</button>':"")
-    +'</div></div>'
-    +'<div class="field"><label>สีโปรไฟล์ (เมื่อไม่มีรูป)</label><div class="hue-row">'+hues+'</div></div>'
-    +'<div class="field"><label for="editName">ชื่อ</label><input type="text" id="editName" maxlength="50" value="'+esc(editTmp.name)+'"></div>'
-    +'<div class="field"><label for="editHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="editHandle" maxlength="15" value="'+esc(editTmp.handle||state.me.handle)+'" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="editHandleHint editHandleError"><p id="editHandleHint" style="color:var(--dim);font-size:13px;margin:6px 0 0">ใช้ 3–15 ตัว A-Z, a-z, 0-9 และ _ เท่านั้น ต้องไม่ซ้ำกับผู้อื่น ลิงก์โปรไฟล์และ @mention เดิมจะยังเปิดมาที่บัญชีนี้</p><p id="editHandleError" role="alert" aria-live="polite" style="color:#f4212e;font-size:13px;margin:6px 0 0;min-height:1em"></p></div>'
-    +'<div class="field"><label for="editBio">ประวัติ</label><textarea id="editBio" maxlength="160" placeholder="เล่าเกี่ยวกับตัวคุณสั้น ๆ">'+esc(editTmp.bio)+'</textarea></div>'
-    +'<div class="field"><label for="editLocation">สถานที่</label><input type="text" id="editLocation" maxlength="30" value="'+esc(editTmp.location||"")+'"></div>'
-    +'<div class="field"><label for="editWebsite">เว็บไซต์</label><input type="text" id="editWebsite" maxlength="100" placeholder="ใส่ลิงก์เว็บไซต์ของคุณ (ถ้ามี)" value="'+esc(editTmp.website||"")+'"></div>'
-    +'<div class="field"><label>ภาพปก</label><div style="display:flex;gap:10px;flex-wrap:wrap">'
-    +'<button class="btn-ghost" data-act="edit-cover">อัปโหลดภาพปก</button>'
-    +(editTmp.coverImg?'<button class="btn-ghost" data-act="edit-cover-remove">ใช้ภาพไล่สีแทน</button>':"")
-    +'</div><div class="hue-row" style="margin-top:12px">'+coverHues+'</div></div>'
-    +'<p style="color:var(--dim);font-size:13px">รูปโปรไฟล์และภาพปกจะถูกย่อขนาดก่อนบันทึก '+(cloud.user?'และ sync ผ่านบัญชีของคุณข้ามเครื่อง':'หากยังไม่เข้าสู่ระบบจะเก็บไว้ในเครื่องนี้ เข้าสู่ระบบเพื่อ sync ข้ามเครื่อง')+'</p>'
-    +'</div>');
+  var coverInner=editTmp.coverImg
+    ? '<img src="'+esc(editTmp.coverImg)+'" alt="ภาพปกโปรไฟล์">'
+    : '<div style="position:absolute;inset:0;background:linear-gradient(120deg,hsl('+editTmp.coverHue+',65%,32%),hsl('+((editTmp.coverHue+70)%360)+',75%,45%))"></div>';
+  var loggedIn=!!(window.cloud&&cloud.user);
+  var colorsOpen=editTmp.colorsOpen?" open":"";
+  openModal(modalHead("แก้ไขโปรไฟล์",'<button type="button" class="btn-save-x" data-act="edit-save">บันทึก</button>')
+    +'<div class="m-body edit-body">'
+    +'<div class="edit-cover">'+coverInner+'<div class="shade"></div>'
+    +'<button type="button" class="cam-btn" data-act="edit-cover" aria-label="เปลี่ยนภาพปก" title="เปลี่ยนภาพปก">'+ic("camera")+'</button>'
+    +(editTmp.coverImg?'<button type="button" class="edit-cover-remove" data-act="edit-cover-remove">ใช้ภาพไล่สีแทน</button>':"")
+    +'</div>'
+    +'<div class="edit-ava-row"><div class="edit-ava">'+avatarHTML(me,88)
+    +'<button type="button" class="cam-btn" data-act="edit-avatar" aria-label="เปลี่ยนรูปโปรไฟล์" title="เปลี่ยนรูปโปรไฟล์">'+ic("camera")+'</button></div>'
+    +(editTmp.avatar?'<button type="button" class="edit-ava-remove" data-act="edit-avatar-remove">ใช้ภาพตัวอักษรแทน</button>':"")
+    +'</div>'
+    +'<div class="edit-fields">'
+    +'<div class="field x-field"><label for="editName">ชื่อ</label><input type="text" id="editName" maxlength="50" value="'+esc(editTmp.name)+'"></div>'
+    +'<div class="field x-field"><label for="editHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="editHandle" maxlength="15" value="'+esc(editTmp.handle||state.me.handle)+'" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="editHandleHint editHandleError"></div>'
+    +'<p id="editHandleHint" class="x-hint" style="margin:-8px 2px 0">3–15 ตัว A-Z, a-z, 0-9, _ · ลิงก์และ @mention เดิมยังเปิดมาที่บัญชีนี้</p>'
+    +'<p id="editHandleError" class="x-error" role="alert" aria-live="polite"></p>'
+    +'<div class="field x-field"><label for="editBio">ประวัติ</label><textarea id="editBio" maxlength="160" placeholder="เล่าเกี่ยวกับตัวคุณสั้น ๆ">'+esc(editTmp.bio)+'</textarea></div>'
+    +'<div class="field x-field"><label for="editLocation">สถานที่</label><input type="text" id="editLocation" maxlength="30" value="'+esc(editTmp.location||"")+'"></div>'
+    +'<div class="field x-field"><label for="editWebsite">เว็บไซต์</label><input type="text" id="editWebsite" maxlength="100" placeholder="ใส่ลิงก์เว็บไซต์ของคุณ (ถ้ามี)" value="'+esc(editTmp.website||"")+'"></div>'
+    +'<details class="edit-colors"'+colorsOpen+'><summary>สีสำรองเมื่อไม่มีรูป</summary>'
+    +'<div class="hue-label">สีโปรไฟล์</div><div class="hue-row">'+hues+'</div>'
+    +'<div class="hue-label">สีภาพปก</div><div class="hue-row">'+coverHues+'</div></details>'
+    +'<p class="edit-sync">'+(loggedIn?"รูปจะ sync ไปกับบัญชีของคุณ":"ยังไม่ได้เข้าสู่ระบบ รูปจะเก็บไว้ในเครื่องนี้ เข้าสู่ระบบเพื่อ sync ข้ามเครื่อง")+'</p>'
+    +'</div></div>');
 }
 var editSaving=false, handleCheckTimer=null, handleCheckSeq=0;
 function handleFormatError(handle){
@@ -2761,8 +2866,8 @@ document.addEventListener("click", function(ev){
     case "edit-cover": pickFile("cover","image/jpeg,image/png,image/gif,image/webp"); break;
     case "edit-avatar-remove": captureEdit();if(editTmp)editTmp.avatar=null;openEditProfile();break;
     case "edit-cover-remove": captureEdit();if(editTmp)editTmp.coverImg=null;openEditProfile();break;
-    case "hue-pick": captureEdit(); editTmp.hue=+el.getAttribute("data-hue"); openEditProfile(); break;
-    case "cover-hue-pick": captureEdit(); editTmp.coverHue=+el.getAttribute("data-hue"); openEditProfile(); break;
+    case "hue-pick": captureEdit(); editTmp.colorsOpen=true; editTmp.hue=+el.getAttribute("data-hue"); openEditProfile(); break;
+    case "cover-hue-pick": captureEdit(); editTmp.colorsOpen=true; editTmp.coverHue=+el.getAttribute("data-hue"); openEditProfile(); break;
     case "edit-save": saveEditProfile(); break;
     case "open-chat": {
       ui.convoId=id;
@@ -2819,7 +2924,7 @@ document.addEventListener("click", function(ev){
       if(draftMediaList()[si])draftMediaList()[si].alt=document.getElementById("altText").value.trim();
       persistDraft();closeModal();refreshComposerArea();toast("บันทึกคำอธิบายสื่อแล้ว");break; }
     case "reply-permission":
-      openPop(el,[["everyone","ทุกคนตอบได้"],["following","เฉพาะคนที่ติดตามกันตอบได้"],["mentioned","เฉพาะคนที่ถูกกล่าวถึงตอบได้"]].map(function(o){
+      openPop(el,[["everyone","ทุกคน"],["following","คนที่ติดตามกัน"],["mentioned","คนที่ถูกกล่าวถึง"]].map(function(o){
         return '<button data-act="reply-permission-set" data-value="'+o[0]+'">'+(draft.replyTo===o[0]?"✓ ":"")+o[1]+'</button>';
       }).join(""));
       break;
@@ -3311,7 +3416,7 @@ function cloudDataNotice(){
   return "โปรไฟล์ โพสต์ ข้อความ และการตั้งค่าของคุณ sync ข้ามเครื่องแล้ว";
 }
 function cloudAccountHTML(){
-  var h='<h2 style="margin:22px 16px 4px">บัญชีและ sync ข้ามเครื่อง</h2>';
+  var h='<h2 style="margin:20px 16px 4px">บัญชี</h2>';
   if(!cloud.configured){
     return h+'<div class="setting-row"><div><h3>โหมดในเครื่อง</h3><p>ยังไม่ได้เติม Supabase Project URL และ publishable/anon key เว็บจึงยังใช้ localStorage เดิมและไม่ส่งข้อมูลออกไปไหน</p></div>'
       +'<button class="btn-ghost" data-act="auth-open" data-mode="login">ดูวิธีเชื่อม</button></div>';
@@ -4252,10 +4357,10 @@ function retryPendingBackendReports(){
   });
 }
 function viewModeration(){
-  var h=topbar("คิวดูแลเนื้อหา",cloud.isModerator?"เฉพาะผู้ดูแล":"ต้องมีสิทธิ์ผู้ดูแล",true);
-  if(!cloud.user)return h+'<div class="empty"><h2>เข้าสู่ระบบก่อน</h2><p>คิวรายงานเปิดเฉพาะบัญชีที่มี role admin/moderator ใน Supabase</p><button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button></div>';
-  if(!cloud.isModerator)return h+'<div class="empty"><h2>ไม่มีสิทธิ์ผู้ดูแล</h2><p>บัญชีนี้ยังไม่มี role ในตาราง user_roles ผู้ดูแลระบบต้องเพิ่ม UUID ของบัญชีนี้ใน Supabase Dashboard ก่อน หน้าเว็บยกสิทธิ์ให้ตัวเองไม่ได้</p></div>';
-  h+='<div class="sim-banner">รายงานจากผู้ใช้จริงใน Supabase การซ่อน/ลบ/ระงับมีผลฝั่งเซิร์ฟเวอร์และบันทึก audit log</div>'
+  var h=topbar("คิวดูแลเนื้อหา","",true);
+  if(!cloud.user)return h+'<div class="empty"><h2>เข้าสู่ระบบก่อน</h2><p>เฉพาะบัญชีผู้ดูแลเท่านั้น</p><button class="btn-blue" data-act="auth-open" data-mode="login">เข้าสู่ระบบ</button></div>';
+  if(!cloud.isModerator)return h+'<div class="empty"><h2>ไม่มีสิทธิ์ผู้ดูแล</h2><p>บัญชีนี้ยังไม่มีสิทธิ์ผู้ดูแล</p></div>';
+  h+='<div class="sim-banner">การดำเนินการมีผลบนเซิร์ฟเวอร์และถูกบันทึกไว้</div>'
     +'<div class="section-pad"><button class="btn-ghost" data-act="moderation-refresh">รีเฟรชคิว</button></div>';
   if(!cloud.reports.length)h+='<div class="empty"><h2>ยังไม่มีรายงาน</h2><p>เมื่อผู้ใช้รายงานโพสต์จริง รายการจะปรากฏที่นี่</p></div>';
   h+=cloud.reports.map(function(r){
@@ -4436,7 +4541,7 @@ function pushSettingsHTML(){
     buttons+='<button class="btn-blue" data-act="push-bootstrap"'+(pc.bootstrapping?' disabled':'')+'>'+(pc.bootstrapping?"กำลังตั้งค่า…":"ตั้งค่า Web Push อัตโนมัติ")+'</button>';
   buttons+='<button class="btn-ghost" data-act="push-config-refresh">ตรวจสถานะอีกครั้ง</button>'
     +'<button class="btn-ghost" data-act="push-local-test">ทดสอบแจ้งเตือนในเครื่อง</button>';
-  return '<h2 style="margin:22px 16px 4px">การแจ้งเตือนแบบ Push</h2>'
+  return '<h2 style="margin:20px 16px 4px">การแจ้งเตือน</h2>'
     +'<div class="setting-row"><div><h3>Web Push</h3><p>'+esc(status)
     +(setupNote?'<br>'+esc(setupNote):"")+'</p></div>'
     +'<span style="display:flex;gap:8px;flex-wrap:wrap">'+buttons+'</span></div>';
