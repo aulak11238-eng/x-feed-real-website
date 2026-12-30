@@ -363,3 +363,16 @@ Deploy `premium-manual` with JWT verification. Optional env:
 endpoints supplied by the owner. Gift links and slip files pass through the
 Edge Function only; database replay records contain hashes and minimal
 metadata, not links, images, or names.
+
+## Skill-review hardening migration (2026-12-30)
+
+Apply `migrations/20261230152000_skill_review_hardening.sql` through the
+GitHub integration (push to `main`), then redeploy the changed Edge
+Functions `premium-manual`, `stripe-webhook`, `ai-assistant` (and `_shared`).
+It adds atomic Premium grant RPCs (`grant_manual_entitlement`,
+`grant_promptpay_entitlement`, `claim_payment_event`, service-role only),
+RLS InitPlan wrapping on feed policies, the restored message-recipient
+participant check, column guard triggers, report-race handling, push retry
+caps, scheduled-post attempts/backoff/dead-letter, indexes, and the missing
+realtime publication tables. `schema.sql` is a fresh-project bootstrap only;
+do not paste the whole file over production.
