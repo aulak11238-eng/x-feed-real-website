@@ -199,7 +199,7 @@ Migration ใหม่:
    และ run ล่าสุดไม่ error
 3. **Storage → Policies** เห็น policy แยก `avatars_*`, `covers_*`, `media_*`
    (public read + insert/update/delete เฉพาะโฟลเดอร์เจ้าของ)
-4. **Edge Functions** มี `send-push`, `push-bootstrap`, `ai-assistant`, `premium-checkout`
+4. **Edge Functions** มี `send-push`, `push-bootstrap`, `ai-assistant`, `premium-checkout`, `stripe-webhook`
    ถ้า GitHub integration ไม่ deploy functions ให้ deploy ผ่าน Dashboard/CLI
    อย่าถือว่าไฟล์ใน repo = function live จนกว่าจะเห็นใน Dashboard
 
@@ -226,8 +226,7 @@ service role ข้าม RLS ได้ แต่ยังต้องมี tab
 
 สิทธิ์ที่จงใจไม่ให้: insert เข้า `push_subscriptions`/`push_outbox` และ
 delete จาก `push_outbox` เพราะไม่มีโค้ด service role ใช้ migration
-จึง revoke สิทธิ์ส่วนเกินจาก grant ฉุกเฉินบน production ออกเมื่อ apply ส่วน `ai-assistant`/`premium-checkout`
-ไม่ใช้ service role แตะตาราง moderation RPC เป็น security definer
+จึง revoke สิทธิ์ส่วนเกินจาก grant ฉุกเฉินบน production ออกเมื่อ apply ส่วน `ai-assistant` ไม่ใช้ service role แตะตาราง ส่วน Premium ใช้สิทธิ์แคบตาม migration Stripe moderation RPC เป็น security definer
 สำหรับ authenticated และ pg_cron/trigger รันด้วยเจ้าของ job
 จึงไม่ต้อง grant เพิ่ม ตาราง `app_private_config` มี grant ให้
 service role อยู่แล้วจาก migration bootstrap สำหรับการ rotate คีย์
@@ -294,13 +293,50 @@ admin bootstrap ใหม่ และผู้ใช้ต้องเปิด
 คำถามจะส่งผ่าน Edge Function ไม่ส่ง API key ไป frontend
 ผู้ช่วยนี้ยังไม่ใช่ Grok/X อย่างเป็นทางการ
 
-### Premium/payment
+### Premium/payment ด้วย Stripe
 
-`premium-checkout` เป็นจุดเชื่อมและตัวตรวจสถานะเท่านั้น ยังไม่สร้าง checkout
-และไม่ตัดเงิน การเปิดใช้จริงต้องเลือก provider ก่อน แล้ว implement
-checkout session + webhook ยืนยันการจ่าย + อัปเดต `profiles.premium`
-ฝั่งเซิร์ฟเวอร์ พร้อม secrets `PAYMENT_PROVIDER`, `PAYMENT_SECRET_KEY`,
-`PAYMENT_PRICE_ID`
+Migration `20261230144932_stripe_premium.sql` สร้างตาราง
+`premium_customers`, `premium_subscriptions`, `premium_checkout_sessions`,
+`premium_entitlements`, `payment_events` พร้อม RLS/grants, cron หมดอายุ
+Premium ทุก 1 นาที และ realtime สำหรับ entitlement ของเจ้าของบัญชี
+Edge Function `premium-checkout` สร้าง Stripe Checkout/Customer Portal
+ส่วน `stripe-webhook` (`verify_jwt = false`) ตรวจ `Stripe-Signature`
+จาก raw body ก่อนอัปเดตสิทธิทุกครั้ง
+
+แผนที่รองรับ:
+
+- บัตรเครดิต/เดบิต: subscription รายเดือน THB ต่ออายุอัตโนมัติ
+- PromptPay: จ่ายครั้งเดียว Premium 30 วัน ไม่ต่ออายุอัตโนมัติ
+  (Stripe PromptPay บันทึกวิธีจ่าย/ตัดซ้ำอัตโนมัติไม่ได้)
+
+สิ่งที่ผู้ดูแลต้องทำเองใน Stripe Dashboard (ห้ามส่ง secret ในแชต):
+
+1. สร้าง/เข้าสู่ระบบ Stripe account ประเทศ Thailand และยืนยันธุรกิจ
+   ข้อมูลภาษี และบัญชีธนาคารสำหรับรับเงินให้ครบก่อนเปิด live mode
+2. เปิด Payment methods: Cards และ PromptPay
+3. สร้าง Product Premium และ Price THB สองแบบ: recurring monthly
+   สำหรับบัตร และ one-time สำหรับ PromptPay 30 วัน
+   ราคาต้องเป็นราคาที่ผู้ดูแลตัดสินใจเอง เว็บไม่กำหนดราคาแทน
+4. ตั้ง Customer Portal ให้ลูกค้ายกเลิก subscription และอัปเดตวิธีจ่ายได้
+5. สร้าง webhook endpoint ไปที่
+   `https://<PROJECT_REF>.supabase.co/functions/v1/stripe-webhook`
+   เลือก events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`,
+   `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`,
+   `invoice.payment_failed`, `charge.refunded`
+6. ตั้ง Edge Function secrets ใน Supabase Dashboard เท่านั้น:
+   `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`,
+   `STRIPE_PROMPTPAY_PRICE_ID`, `XFEED_SITE_URL`
+   หรือแทน Price IDs ด้วย `STRIPE_PREMIUM_AMOUNT_SATANG`
+   (จำนวนเต็มสตางค์ ขั้นต่ำ 1000 = 10 บาท) เพื่อให้เซิร์ฟเวอร์สร้าง Price จากยอดนั้น
+7. ทดสอบด้วย Stripe test mode ก่อน: บัตรทดสอบ, PromptPay QR ทดสอบ,
+   webhook delivery สำเร็จ, สิทธิเปิดหลัง webhook, ยกเลิกผ่าน Portal
+   และ refund แล้วสิทธิ PromptPay ถูกถอน จากนั้นจึงสลับ live secrets/prices
+
+ห้ามใส่ `STRIPE_SECRET_KEY` หรือ `STRIPE_WEBHOOK_SECRET` ใน frontend,
+GitHub repo, เอกสาร หรือแชต
 
 ### เปลี่ยน @handle (migrations `20261230084001_change_handle.sql` + `20261230084700_fix_change_handle_ambiguity.sql`)
 
@@ -317,3 +353,13 @@ checkout session + webhook ยืนยันการจ่าย + อัป�
 > ฟังก์ชันที่เกี่ยวข้องทั้งหมด โดยใช้ตัวแปร `v_old_handle`, `v_uid`,
 > `v_profile`, `v_candidate` และ qualify คอลัมน์ด้วย alias (`p.handle`,
 > `h.old_handle`, `h.user_id` เป็นต้น) ไม่แก้ migration เดิมที่ apply แล้ว
+
+## Manual Premium (TrueMoney / slip)
+
+Deploy `premium-manual` with JWT verification. Optional env:
+`PREMIUM_PRICE_SATANG=9900`, `PREMIUM_RECEIVER_PHONE=0969732390`,
+`PREMIUM_EXPECTED_RECEIVER_NAME`, `PREMIUM_EXPECTED_BANK_CODE`,
+`PREMIUM_EXPECTED_ACCOUNT_NO`. No API key is required by the two provider
+endpoints supplied by the owner. Gift links and slip files pass through the
+Edge Function only; database replay records contain hashes and minimal
+metadata, not links, images, or names.

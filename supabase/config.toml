@@ -5,7 +5,7 @@
 # one-time push-bootstrap function from Settings, which generates the VAPID
 # key pair + webhook secret server-side and stores them in the private
 # app_private_config table. Edge Function secrets (VAPID_*, PUSH_WEBHOOK_SECRET,
-# AI_*, PAYMENT_*) remain an optional operator fallback / provider config.
+# AI_*, STRIPE_*) remain an optional operator fallback / provider config.
 # Auth/API/Storage project settings are intentionally not redeclared here,
 # so deploying this file does not overwrite Dashboard settings.
 
@@ -27,4 +27,12 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.premium-checkout]
+verify_jwt = true
+
+# Stripe sends no Supabase JWT. The function verifies Stripe-Signature
+# against the raw request body before granting any Premium entitlement.
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.premium-manual]
 verify_jwt = true
