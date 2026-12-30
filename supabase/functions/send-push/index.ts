@@ -1,12 +1,58 @@
-// Web Push sender. Secrets come only from Edge Function environment:
-// VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PUSH_WEBHOOK_SECRET.
+// Web Push sender.
+//
+// Config resolution order:
+// 1. The private bootstrap row (public.app_private_config), read through the
+//    service-role-only get_push_private_config() RPC. This is the normal
+//    path: an admin bootstraps once from Settings and no human ever sees or
+//    types the VAPID private key / webhook secret.
+// 2. Edge Function environment secrets (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+//    VAPID_SUBJECT, PUSH_WEBHOOK_SECRET) as a legacy/operator fallback.
+//
 // SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// Private material is never returned to clients or logged; the status mode
+// exposes only `configured`, the source, and the VAPID public key.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
-import { corsHeaders, env, json, requireUser, serviceClient } from "../_shared/http.ts";
+import {
+  corsHeaders,
+  env,
+  isAdmin,
+  json,
+  loadPushPrivateConfig,
+  requireUser,
+  serviceClient,
+  timingSafeEqual,
+} from "../_shared/http.ts";
 
-function configured() {
-  return Boolean(env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY") && env("VAPID_SUBJECT"));
+type PushConfig = {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+  webhookSecret: string;
+  source: "bootstrap" | "env";
+};
+
+async function loadConfig(admin: any): Promise<PushConfig | null> {
+  const stored = await loadPushPrivateConfig(admin);
+  if (stored?.vapid_public_key && stored?.vapid_private_key && stored?.vapid_subject) {
+    return {
+      publicKey: stored.vapid_public_key,
+      privateKey: stored.vapid_private_key,
+      subject: stored.vapid_subject,
+      webhookSecret: stored.push_webhook_secret ?? "",
+      source: "bootstrap",
+    };
+  }
+  if (env("VAPID_PUBLIC_KEY") && env("VAPID_PRIVATE_KEY") && env("VAPID_SUBJECT")) {
+    return {
+      publicKey: env("VAPID_PUBLIC_KEY"),
+      privateKey: env("VAPID_PRIVATE_KEY"),
+      subject: env("VAPID_SUBJECT"),
+      webhookSecret: env("PUSH_WEBHOOK_SECRET"),
+      source: "env",
+    };
+  }
+  return null;
 }
 
 async function sendToUser(admin: any, userId: string, payload: Record<string, unknown>) {
@@ -46,30 +92,44 @@ async function sendToUser(admin: any, userId: string, payload: Record<string, un
 }
 
 async function processOutbox(admin: any, notificationId?: string) {
-  let query = admin.from("push_outbox").select("*")
-    .in("status", ["pending", "failed"]).order("created_at").limit(50);
-  if (notificationId) query = query.eq("notification_id", notificationId);
-  const { data: rows, error } = await query;
+  // Atomic claim (FOR UPDATE SKIP LOCKED in the RPC) prevents the trigger,
+  // the cron poller, and a manual run from sending the same row twice.
+  const { data: rows, error } = await admin.rpc("claim_push_outbox", {
+    p_limit: 50,
+    p_notification_id: notificationId ?? null,
+  });
   if (error) throw error;
 
   const results = [];
   for (const row of rows ?? []) {
-    await admin.from("push_outbox")
-      .update({ status: "processing", attempts: (row.attempts ?? 0) + 1 })
-      .eq("id", row.id);
     try {
       const result = await sendToUser(admin, row.user_id, row.payload ?? {});
-      const status = result.subscriptions === 0 ? "skipped" : result.sent > 0 ? "sent" : "failed";
+      const status = result.subscriptions === 0
+        ? "skipped"
+        : result.sent > 0
+        ? "sent"
+        : "failed";
+      const attempts = Number(row.attempts ?? 1);
+      const backoffMinutes = Math.min(60, 2 ** attempts);
       await admin.from("push_outbox").update({
         status,
         processed_at: new Date().toISOString(),
+        claimed_at: null,
+        next_attempt_at: status === "failed" && attempts < 5
+          ? new Date(Date.now() + backoffMinutes * 60_000).toISOString()
+          : null,
         last_error: result.failures.join("; ").slice(0, 500) || null,
       }).eq("id", row.id);
       results.push({ id: row.id, status, ...result });
     } catch (err) {
+      const attempts = Number(row.attempts ?? 1);
       await admin.from("push_outbox").update({
         status: "failed",
         processed_at: new Date().toISOString(),
+        claimed_at: null,
+        next_attempt_at: attempts < 5
+          ? new Date(Date.now() + Math.min(60, 2 ** attempts) * 60_000).toISOString()
+          : null,
         last_error: String((err as Error)?.message ?? err).slice(0, 500),
       }).eq("id", row.id);
       results.push({ id: row.id, status: "failed" });
@@ -83,28 +143,30 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const body = await req.json().catch(() => ({}));
+  const admin = serviceClient(createClient);
+  const config = await loadConfig(admin);
+
   if (body?.mode === "status") {
-    return json({ configured: configured(), provider: "web-push-vapid" });
+    return json({
+      configured: Boolean(config),
+      provider: "web-push-vapid",
+      source: config?.source ?? null,
+      vapidPublicKey: config?.publicKey ?? null,
+    });
   }
-  if (!configured()) {
+  if (!config) {
     return json({
       error: "provider_not_configured",
-      message: "ยังไม่ได้ตั้งค่า VAPID secrets ใน Supabase Edge Functions",
+      message: "ยังไม่ได้ตั้งค่า Web Push ให้ผู้ดูแล (admin) กดตั้งค่าอัตโนมัติใน Settings ก่อน",
     }, 501);
   }
-
-  const admin = serviceClient(createClient);
   if (!admin) return json({ error: "service_not_configured" }, 501);
 
-  webpush.setVapidDetails(
-    env("VAPID_SUBJECT"),
-    env("VAPID_PUBLIC_KEY"),
-    env("VAPID_PRIVATE_KEY"),
-  );
+  webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
 
-  const webhookSecret = env("PUSH_WEBHOOK_SECRET");
   const isWebhook = Boolean(
-    webhookSecret && req.headers.get("x-webhook-secret") === webhookSecret,
+    config.webhookSecret &&
+      timingSafeEqual(req.headers.get("x-webhook-secret") ?? "", config.webhookSecret),
   );
 
   try {
@@ -120,14 +182,24 @@ Deno.serve(async (req) => {
       return json({ ok: result.sent > 0, ...result });
     }
 
-    if (!isWebhook) return json({ error: "webhook_secret_required" }, 401);
-
     if (body?.mode === "notification" || body?.mode === "process_outbox") {
-      const results = await processOutbox(admin, body.notification_id);
+      // Database trigger/cron uses the webhook secret; an admin may also run
+      // the drain manually with their own JWT. Nobody else can.
+      let allowed = isWebhook;
+      if (!allowed) {
+        const user = await requireUser(req, createClient);
+        allowed = Boolean(user && await isAdmin(admin, user.id));
+      }
+      if (!allowed) return json({ error: "webhook_secret_or_admin_required" }, 401);
+      const results = await processOutbox(
+        admin,
+        typeof body.notification_id === "string" ? body.notification_id : undefined,
+      );
       return json({ ok: true, results });
     }
 
     if (body?.mode === "user" && typeof body.user_id === "string") {
+      if (!isWebhook) return json({ error: "webhook_secret_required" }, 401);
       const result = await sendToUser(admin, body.user_id, {
         title: String(body.title ?? "X Feed").slice(0, 120),
         body: String(body.body ?? "มีการแจ้งเตือนใหม่").slice(0, 500),
