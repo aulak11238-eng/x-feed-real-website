@@ -1,4 +1,4 @@
-import { env } from "./http.ts";
+import { env, readResponseJson } from "./http.ts";
 
 export type PremiumPlan = "card_monthly" | "promptpay_30d";
 
@@ -72,7 +72,9 @@ export async function stripeRequest(
   const response = await fetch(url, {
     method, headers, body, signal: AbortSignal.timeout(30000),
   });
-  const data = await response.json().catch(() => ({}));
+  // Cap the upstream body before parsing; Stripe objects used here are
+  // a few KB, 512KB is generous headroom.
+  const data = await readResponseJson(response, 512 * 1024);
   if (!response.ok) {
     const message = data?.error?.message || `Stripe request failed (${response.status})`;
     const error = new Error(message) as Error & { status?: number; code?: string };
