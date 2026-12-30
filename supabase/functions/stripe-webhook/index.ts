@@ -10,8 +10,6 @@ import {
   verifyStripeWebhook,
 } from "../_shared/stripe.ts";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 async function refreshProfile(admin: any, userId: string) {
   const result = await admin.rpc("refresh_premium_profile", { p_user_id: userId });
   if (result.error) throw result.error;
@@ -64,8 +62,9 @@ async function upsertSubscription(admin: any, sub: any, eventId: string) {
     ? Date.parse(existing.data.valid_until)
     : 0;
   const periodUntil = period.end ? Date.parse(period.end) : 0;
-  // Do not shorten a longer PromptPay pass when a subscription event arrives.
-  const keepExisting = existing.data?.source === "stripe_promptpay" &&
+  // Do not shorten a longer pass from another channel (PromptPay, TrueMoney,
+  // slip) when a subscription event arrives.
+  const keepExisting = existing.data?.source !== "stripe_subscription" &&
     existingUntil > periodUntil && existingUntil > Date.now();
   if (!keepExisting) {
     const entitlement = await admin.from("premium_entitlements").upsert({
@@ -97,51 +96,32 @@ async function grantPromptPay(admin: any, session: any, eventId: string) {
   if (!userId) return false;
   if (row.data?.entitlement_granted_at) return true;
   if (row.data && row.data.plan !== "promptpay_30d") return false;
-  if (
-    row.data?.amount_total != null && session.amount_total != null &&
-    Number(row.data.amount_total) !== Number(session.amount_total)
-  ) throw new Error("checkout_amount_mismatch");
   if (String(session.currency || "thb").toLowerCase() !== "thb") {
     throw new Error("checkout_currency_mismatch");
   }
+  const expectedSatang = Number(
+    env("STRIPE_PREMIUM_AMOUNT_SATANG") || env("PREMIUM_PRICE_SATANG"),
+  ) || 9900;
+  if (
+    session.amount_total != null &&
+    Number(session.amount_total) < expectedSatang
+  ) throw new Error("checkout_amount_below_price");
 
-  const existing = await admin.from("premium_entitlements")
-    .select("*").eq("user_id", userId).maybeSingle();
-  if (existing.error) throw existing.error;
-  const existingUntil = existing.data?.valid_until
-    ? Date.parse(existing.data.valid_until)
-    : 0;
-  const base = Math.max(Date.now(), existingUntil);
-  const validUntil = new Date(base + 30 * DAY_MS).toISOString();
-  const customerId = stripeObjectId(session.customer);
-  const entitlement = await admin.from("premium_entitlements").upsert({
-    user_id: userId,
-    status: "active",
-    source: "stripe_promptpay",
-    valid_until: validUntil,
-    stripe_customer_id: customerId,
-    stripe_subscription_id: existing.data?.stripe_subscription_id || null,
-    cancel_at_period_end: false,
-    last_event_id: eventId,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id" });
-  if (entitlement.error) throw entitlement.error;
-
-  const checkout = await admin.from("premium_checkout_sessions").upsert({
-    stripe_checkout_session_id: session.id,
-    user_id: userId,
-    stripe_customer_id: customerId,
-    plan: "promptpay_30d",
-    status: session.status || "complete",
-    payment_status: session.payment_status,
-    amount_total: session.amount_total ?? row.data?.amount_total ?? null,
-    currency: session.currency || "thb",
-    stripe_payment_intent_id: stripeObjectId(session.payment_intent),
-    entitlement_granted_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "stripe_checkout_session_id" });
-  if (checkout.error) throw checkout.error;
-  await refreshProfile(admin, userId);
+  // Atomic in Postgres: locks the checkout row, extends entitlement, and
+  // marks the session granted in one transaction, so concurrent duplicate
+  // events and Stripe retries cannot add +30 days twice.
+  const granted = await admin.rpc("grant_promptpay_entitlement", {
+    p_session_id: session.id,
+    p_user_id: userId,
+    p_customer_id: stripeObjectId(session.customer),
+    p_event_id: eventId,
+    p_amount_total: session.amount_total ?? row.data?.amount_total ?? null,
+    p_currency: session.currency || "thb",
+    p_payment_intent_id: stripeObjectId(session.payment_intent),
+    p_status: session.status || "complete",
+    p_payment_status: session.payment_status,
+  });
+  if (granted.error) throw granted.error;
   return true;
 }
 
@@ -268,32 +248,19 @@ Deno.serve(async (req) => {
   if (!event?.id || !event?.type) return json({ error: "invalid_event" }, 400);
 
   const objectId = event.data?.object?.id || null;
-  const claim = await admin.from("payment_events").insert({
-    stripe_event_id: event.id,
-    event_type: event.type,
-    livemode: Boolean(event.livemode),
-    stripe_object_id: objectId,
-    processing_status: "processing",
-  }).select("stripe_event_id").maybeSingle();
-
-  if (claim.error) {
-    const existing = await admin.from("payment_events")
-      .select("processing_status,attempts").eq("stripe_event_id", event.id).maybeSingle();
-    if (existing.error || !existing.data) {
-      return json({ error: "event_claim_failed" }, 500);
-    }
-    if (existing.data.processing_status === "processed" ||
-        existing.data.processing_status === "ignored") {
-      return json({ received: true, duplicate: true });
-    }
-    const retry = await admin.from("payment_events").update({
-      processing_status: "processing",
-      attempts: Number(existing.data.attempts || 1) + 1,
-      error_message: null,
-      updated_at: new Date().toISOString(),
-    }).eq("stripe_event_id", event.id)
-      .in("processing_status", ["failed", "processing"]);
-    if (retry.error) return json({ error: "event_claim_failed" }, 500);
+  const claim = await admin.rpc("claim_payment_event", {
+    p_event_id: event.id,
+    p_type: event.type,
+    p_livemode: Boolean(event.livemode),
+    p_object_id: objectId,
+  });
+  if (claim.error) return json({ error: "event_claim_failed" }, 500);
+  if (claim.data === "duplicate") {
+    return json({ received: true, duplicate: true });
+  }
+  if (claim.data === "busy") {
+    // Another delivery is processing this event; ask Stripe to retry later.
+    return json({ error: "event_processing" }, 500);
   }
 
   try {
