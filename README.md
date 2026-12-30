@@ -260,3 +260,37 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   โปรไฟล์อวตารเล็กลงและภาพปกไล่สีเรียบ, ไอคอน SVG แทนอิโมจิในข้อมูลโปรไฟล์/โพสต์,
   ชื่อผู้โพสต์ไม่ถูกตัดก่อน handle, composer ไม่มีกรอบโฟกัสสีฟ้าทั้งกล่องและป้ายสั้นลง
 - คงฟีเจอร์จริงทั้งหมด ไม่ใช้โลโก้/ฟอนต์/รูปมีลิขสิทธิ์ของ X
+
+## รอบคุณภาพจริง (2026-12-30)
+
+ใช้สกิล `code-review-and-quality`, `web-perf`, `security-review`,
+`supabase-postgres-best-practices` และ `verification-before-completion`
+ตรวจและแก้ทั้ง frontend/backend ในเครื่อง ยังไม่ถือว่า production ผ่าน
+จนกว่า main agent จะ deploy และ smoke test บนระบบจริง
+
+- Frontend pin `@supabase/supabase-js` เป็นเวอร์ชัน exact `2.121.0`
+  พร้อม SRI hash ที่คำนวณจากไฟล์ CDN จริง และ CSP ใช้ sha256 hash
+  ของ inline config/script/style แทน `script-src 'unsafe-inline'`
+  เหลือเฉพาะ `style-src-attr 'unsafe-inline'` สำหรับ style attribute
+  จาก template หากแก้ inline script/style ต้องคำนวณ hash ใหม่ทุกครั้ง
+- ลด bulk pull: core โหลดเฉพาะข้อมูลแกนหลักและ column ที่ใช้
+  notifications/messages/moderation/handle history โหลดแบบ lazy
+  ตามหน้า/สิทธิ์ ส่วน badge ใช้ query เบา ๆ ก่อนเข้าเพจ
+  limit interactions/messages/notifications ลดลงตามการใช้งานจริง
+- Upload ตรวจ magic bytes ของ JPEG/PNG/GIF/WebP/MP4/WebM/Ogg-Theora
+  แทนการเชื่อ `file.type` อย่างเดียว สลิป Premium ต้องเป็น
+  JPG/PNG/WebP จากเนื้อไฟล์จริงก่อนเรียก Edge Function
+- Edge Functions ใช้ CORS allowlist เฉพาะ GitHub Pages origin,
+  localhost/127.0.0.1 และ Origin `null` สำหรับ file://
+  request ไม่มี Origin สำหรับ Stripe webhook/cron ยังทำงาน
+  มี body-size cap ก่อน parse และ error response ไม่รั่วรายละเอียดภายใน
+- Migration `20261230160000_backend_security_hardening.sql`:
+  AI rate limit ฝั่งเซิร์ฟเวอร์, interaction rate limit สำหรับ
+  posts/replies/messages แบบไม่พัง bulk re-sync, reserved handles
+  สำหรับชื่อระบบ (ไม่ reserve `maisonanurak` และไม่แตะผู้ถือเดิม)
+  และ Storage quota 200MB/2,000 objects ต่อผู้ใช้
+- ลำดับ deploy สำคัญ: apply migration ก่อน deploy Edge Functions
+  โดยเฉพาะ `ai-assistant` ที่ fail-closed หาก RPC rate limit ใช้ไม่ได้
+- ข้อจำกัด: SQL/Storage trigger ยังต้องยืนยันบน Postgres/Supabase จริง
+  magic bytes ฝั่ง Storage ทำใน Postgres ไม่ได้ เช็กได้เฉพาะ declared MIME
+  และ limit ที่ลดลงอาจตัด count เมื่อข้อมูลเกินเพดานที่กำหนด

@@ -597,3 +597,49 @@ verification-before-completion — ติดตั้งแบบ prompt-only �
   ในโหมด local ได้, เลือกสีสำรองแล้ว `aria-pressed=true`, ไม่มี console error,
   desktop 1280px ไม่ล้นและ composer อินไลน์ยังอยู่
 - [ ] Deploy ไฟล์รอบนี้ขึ้น GitHub Pages แล้วตรวจบนอุปกรณ์จริงของผู้ใช้
+
+## 19. รอบคุณภาพจริงตามคำสั่ง “ทำดีๆ” (2026-12-30)
+
+สกิลที่ใช้: code-review-and-quality, web-perf, security-review,
+supabase-postgres-best-practices, verification-before-completion
+
+- [x] Pin `@supabase/supabase-js@2.121.0` exact พร้อม SRI
+  `sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p`
+  คำนวณจากไฟล์ CDN จริง 223,499 bytes และทดสอบ browser enforcement
+  บน localhost ว่า hash ตรงโหลดได้/hash ผิดถูกบล็อก
+- [x] CSP ไม่มี `script-src 'unsafe-inline'` ใช้ sha256 hash ของ
+  config script, main script และ style block ส่วน
+  `style-src-attr 'unsafe-inline'` เหลือเฉพาะ style attribute จาก template
+  แก้ inline script/style ทุกครั้งต้องคำนวณ hash ใหม่
+- [x] ลด bulk pull จาก 21 query ทั้งชุดเป็น core + lazy ตามหน้า/สิทธิ์
+  notifications/messages/moderation/handle history ไม่โหลดเต็มก่อนจำเป็น
+  badge ใช้ lightweight count/query และ push ไม่ลบข้อมูลกลุ่มที่ยังไม่โหลด
+- [x] Upload magic bytes: JPEG/PNG/GIF/WebP/MP4/WebM/Ogg-Theora
+  ปฏิเสธ MOV/Matroska/Ogg audio/HTML ปลอมนามสกุล และสลิปปลอมไม่เรียก
+  Edge Function; pixel-flood guard 40MP ตอนบีบรูป
+- [x] Visual มือถือ: Premium input/file button, message list ellipsis,
+  settings grid, empty state/modal spacing, input 16px กัน iOS zoom,
+  post-head truncation และ profile avatar/cover ที่ 430px
+- [x] Edge Functions ทุกตัว: CORS allowlist GitHub Pages/localhost/
+  127.0.0.1/Origin null, ไม่มี wildcard, webhook/cron ไม่มี Origin ผ่านได้,
+  body cap ก่อน parse จาก stream จริง, provider response cap,
+  error response ไม่รั่ว `error.message`
+- [x] Migration `20261230160000_backend_security_hardening.sql`
+  ต่อเข้า `supabase/schema.sql` แบบ verbatim:
+  AI rate limit 10/นาที + 200/วันผ่าน RPC service-role,
+  interaction limits posts/replies/messages โดยไม่พัง bulk re-sync,
+  reserved handles ชื่อระบบและ variant โดยไม่ reserve `maisonanurak`
+  และ grandfather ผู้ถือเดิม, Storage quota 200MB + 2,000 objects/ผู้ใช้
+- [x] หลักฐาน local: Chromium 20 route × 320/390/430px overflow 0
+  console ว่างในชุด mock, actions like/post/search/edit profile/Premium/
+  settings/auth mock ผ่าน, JS syntax ผ่าน, TS ทุก Edge Function parse ผ่าน,
+  SQL static ผ่าน, secret scan ไม่พบ secret จริง
+- [x] ขนาด `index.html` 349,338 → 369,097 bytes (+5.7%, gzip 89,006)
+  ไฟล์ใหญ่ขึ้นจาก lazy/magic/CSS แต่ payload ต่อ pull ลดลง
+  render local 390px FCP ประมาณ 296–628ms ในชุดที่บล็อก CDN/Supabase
+- [ ] Deploy migration ก่อน Edge Functions แล้ว smoke test production:
+  login/sync, core pull column names, AI rate limit, reserved handle,
+  Storage upload/quota, Premium forms และ CORS จาก GitHub Pages จริง
+- [ ] ข้อจำกัดคงเหลือ: Storage magic bytes ทำใน Postgres ไม่ได้,
+  interaction limit หนีได้ด้วย backdate เกิน 1 ชั่วโมงเพื่อไม่พังประวัติเก่า,
+  likes/follows ยังไม่มี rate limit, limit ใหม่ตัด count เมื่อเกินเพดาน
