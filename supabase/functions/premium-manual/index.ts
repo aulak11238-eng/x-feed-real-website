@@ -32,38 +32,30 @@ async function sha256Hex(value: string): Promise<string> {
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }
-async function refreshProfile(admin: any, userId: string) {
-  const result = await admin.rpc("refresh_premium_profile", { p_user_id: userId });
-  if (result.error) throw result.error;
-}
 async function grant30Days(
   admin: any,
   userId: string,
-  source: "truemoney_gift" | "bank_slip",
+  _source: "truemoney_gift" | "bank_slip",
   paymentId: string,
 ) {
-  const existing = await admin.from("premium_entitlements")
+  // Atomic in Postgres: locks the payment row, extends entitlement from the
+  // later of now/existing expiry, and marks the payment granted in the same
+  // transaction. Safe to retry after a partial failure.
+  const granted = await admin.rpc("grant_manual_entitlement", {
+    p_payment_id: paymentId,
+  });
+  if (granted.error) throw granted.error;
+  const result = await admin.from("premium_entitlements")
     .select("*").eq("user_id", userId).maybeSingle();
-  if (existing.error) throw existing.error;
-  const existingUntil = existing.data?.valid_until
-    ? Date.parse(existing.data.valid_until)
-    : 0;
-  const validUntil = new Date(Math.max(Date.now(), existingUntil) + 30 * DAY_MS)
-    .toISOString();
-  const saved = await admin.from("premium_entitlements").upsert({
-    user_id: userId,
-    status: "active",
-    source,
-    valid_until: validUntil,
-    stripe_customer_id: existing.data?.stripe_customer_id || null,
-    stripe_subscription_id: existing.data?.stripe_subscription_id || null,
-    cancel_at_period_end: false,
-    last_event_id: paymentId,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id" }).select("*").single();
-  if (saved.error) throw saved.error;
-  await refreshProfile(admin, userId);
-  return saved.data;
+  if (result.error) throw result.error;
+  return result.data;
+}
+async function rateLimited(admin: any, userId: string): Promise<boolean> {
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const result = await admin.from("premium_manual_payments")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId).gte("created_at", since);
+  return !result.error && Number(result.count || 0) >= 10;
 }
 async function statusPayload(admin: any, user: any | null) {
   let entitlement = null;
@@ -97,6 +89,9 @@ async function handleTrueMoney(admin: any, user: any, body: any) {
   const voucherCode = extractVoucherCode(giftLink);
   if (!voucherCode) {
     return json({ error: "invalid_gift_link", message: "ลิงก์ซองอั่งเปาไม่ถูกต้อง" }, 400);
+  }
+  if (await rateLimited(admin, user.id)) {
+    return json({ error: "rate_limited", message: "ลองชำระเงินบ่อยเกินไป กรุณารอสักครู่" }, 429);
   }
   const voucherHash = await sha256Hex(voucherCode);
   const reserved = await admin.from("premium_manual_payments").insert({
@@ -160,14 +155,11 @@ async function handleTrueMoney(admin: any, user: any, body: any) {
         message: `ซองมีมูลค่าไม่ถึง ${priceSatang() / 100} บาท จึงยังเปิด Premium ไม่ได้`,
       }, 422);
     }
-    const entitlement = await grant30Days(admin, user.id, "truemoney_gift", paymentId);
     await admin.from("premium_manual_payments").update({
-      status: "verified",
       amount_satang: amountSatang,
-      verified_at: new Date().toISOString(),
-      entitlement_granted_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", paymentId);
+    const entitlement = await grant30Days(admin, user.id, "truemoney_gift", paymentId);
     return json({ ok: true, amountSatang, entitlement });
   } catch (error) {
     await admin.from("premium_manual_payments").update({
@@ -190,8 +182,6 @@ function receiverMatches(data: any): boolean {
     data?.receiver_account,
     data?.receiver_phone,
     data?.receiver_promptpay,
-    data?.receiver_name,
-    data?.receiver_bank,
   ].filter(Boolean).map(String);
   const digits = candidates.map((value) => value.replace(/\D/g, ""));
   if (digits.some((value) => value.endsWith(tail) && value.length >= 4)) return true;
@@ -200,11 +190,12 @@ function receiverMatches(data: any): boolean {
     expectedName &&
     String(data?.receiver_name || "").trim().toLowerCase() === expectedName
   ) return true;
-  // Some slips mask the destination entirely. In that case the provider-side
-  // expected_receiver_name/account checks are the authority when configured.
+  // Some slips mask the destination entirely. Only then, and only when the
+  // provider-side expected_receiver_name/account checks are configured (the
+  // provider rejects mismatches), accept a slip with no account digits.
   return Boolean(
     env("PREMIUM_EXPECTED_RECEIVER_NAME") || env("PREMIUM_EXPECTED_ACCOUNT_NO"),
-  ) && candidates.length > 0;
+  ) && candidates.length === 0;
 }
 
 async function handleSlip(admin: any, user: any, req: Request) {
@@ -218,6 +209,20 @@ async function handleSlip(admin: any, user: any, req: Request) {
   }
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
     return json({ error: "slip_type_invalid", message: "รองรับ JPG, PNG หรือ WEBP" }, 400);
+  }
+  // file.type is client-chosen; verify the real format from magic bytes.
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e &&
+    head[3] === 0x47;
+  const isWebp = head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 &&
+    head[3] === 0x46 && head[8] === 0x57 && head[9] === 0x45 &&
+    head[10] === 0x42 && head[11] === 0x50;
+  if (!isJpeg && !isPng && !isWebp) {
+    return json({ error: "slip_type_invalid", message: "ไฟล์ไม่ใช่รูป JPG, PNG หรือ WEBP จริง" }, 400);
+  }
+  if (await rateLimited(admin, user.id)) {
+    return json({ error: "rate_limited", message: "ลองชำระเงินบ่อยเกินไป กรุณารอสักครู่" }, 429);
   }
 
   const outbound = new FormData();
@@ -286,21 +291,31 @@ async function handleSlip(admin: any, user: any, req: Request) {
   const reserved = await admin.from("premium_manual_payments").insert({
     user_id: user.id,
     method: "bank_slip",
-    status: "verified",
+    status: "pending",
     amount_satang: amountSatang,
     slip_ref_hash: slipRefHash,
     receiver_tail: receiverTail(),
     transferred_at: new Date(transferredAt).toISOString(),
     verified_at: new Date().toISOString(),
   }).select("id").maybeSingle();
-  if (reserved.error || !reserved.data) {
-    return json({ error: "slip_already_used", message: "สลิปนี้ถูกใช้ยืนยัน Premium ไปแล้ว" }, 409);
+  let paymentId = reserved.data?.id;
+  if (reserved.error || !paymentId) {
+    // Replay of a slip whose grant previously failed mid-flight: finish the
+    // grant for the same owner instead of burning the slip. Any other case
+    // (already granted, or another user's slip) stays rejected.
+    const existing = await admin.from("premium_manual_payments")
+      .select("id,user_id,entitlement_granted_at")
+      .eq("slip_ref_hash", slipRefHash).maybeSingle();
+    if (
+      existing.data && existing.data.user_id === user.id &&
+      !existing.data.entitlement_granted_at
+    ) {
+      paymentId = existing.data.id;
+    } else {
+      return json({ error: "slip_already_used", message: "สลิปนี้ถูกใช้ยืนยัน Premium ไปแล้ว" }, 409);
+    }
   }
-  const entitlement = await grant30Days(admin, user.id, "bank_slip", reserved.data.id);
-  await admin.from("premium_manual_payments").update({
-    entitlement_granted_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  }).eq("id", reserved.data.id);
+  const entitlement = await grant30Days(admin, user.id, "bank_slip", paymentId);
   return json({ ok: true, amountSatang, entitlement });
 }
 
