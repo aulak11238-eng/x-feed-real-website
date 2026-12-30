@@ -248,7 +248,7 @@ html[data-theme="light"] .sim-banner b{color:#8a6d00}
 .hue-row{display:flex;gap:10px;flex-wrap:wrap}
 .hue-dot{width:42px;height:42px;border-radius:50%;border:3px solid transparent}
 .hue-dot.on{border-color:#fff}
-.pop{position:fixed;z-index:90;background:var(--modal);border-radius:14px;box-shadow:0 0 18px rgba(255,255,255,.28);padding:8px 0;min-width:240px;max-width:min(320px,92vw);max-height:70dvh;overflow-y:auto}
+.pop{position:fixed;z-index:90;background:var(--modal);border-radius:14px;box-shadow:0 0 18px rgba(255,255,255,.28);padding:8px 0;min-width:min(240px,calc(100vw - 24px));max-width:min(320px,calc(100vw - 24px));max-height:min(70dvh,calc(100dvh - 24px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .pop button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 16px;font-weight:600}
 .pop button:hover{background:var(--hover)}
 .pop button.danger{color:var(--red)}
@@ -403,8 +403,8 @@ html[data-motion="reduce"] *{scroll-behavior:auto!important;transition:none!impo
 <script>
 "use strict";
 /* ============================================================
-   X Feed standalone — ไฟล์เดียว ไม่มี CDN ไม่มีภาพภายนอก
-   ข้อมูลทั้งหมดเก็บใน localStorage ของเบราว์เซอร์เครื่องนี้
+   X Feed — เว็บฟีดพร้อมบัญชีและ sync ข้ามเครื่องเมื่อเข้าสู่ระบบ
+   โหมดไม่เข้าสู่ระบบเก็บข้อมูลไว้ในเบราว์เซอร์เครื่องนี้
    ============================================================ */
 var LS_KEY = "xfeed_standalone_v1";
 var LS_BACKUP_KEY = "xfeed_standalone_backup_v1";
@@ -419,6 +419,8 @@ var LEGACY_SEED_CONVO_IDS = ["c1","c2","c3"];
 var LEGACY_SEED_NOTIF_IDS = ["n1","n2","n3","n4"];
 var LEGACY_SEED_LIST_IDS = ["list-tech","list-life"];
 var LEGACY_SEED_COMMUNITY_IDS = ["com-web","com-design","com-travel"];
+var LEGACY_DEFAULT_BIO = "สวัสดี! นี่คือโปรไฟล์ของฉันบนเว็บฟีด standalone แก้ชื่อ รูป และประวัติได้ที่ปุ่มแก้ไขโปรไฟล์";
+function cleanLegacyBio(bio){return bio===LEGACY_DEFAULT_BIO?"":bio;}
 
 function seedState(){
   return {
@@ -514,7 +516,7 @@ function sanitizeState(input){
   var out={v:1,me:{
     name:cleanStr(me.name,50).trim()||seed.me.name,
     handle:cleanHandle(me.handle)||seed.me.handle,
-    bio:cleanStr(me.bio,160),hue:Math.floor(cleanNum(me.hue,0,359,210)),
+    bio:cleanLegacyBio(cleanStr(me.bio,160)),hue:Math.floor(cleanNum(me.hue,0,359,210)),
     avatar:validDataSrc(me.avatar,"image")?me.avatar:null,
     coverHue:Math.floor(cleanNum(me.coverHue,0,359,210)),
     coverImg:validDataSrc(me.coverImg,"image")?me.coverImg:null,
@@ -1022,10 +1024,14 @@ function openPop(anchorEl, html){
   pop.className="pop"; pop.id="popEl"; pop.setAttribute("role","menu"); pop.innerHTML=html;
   document.getElementById("popRoot").appendChild(pop);
   var r=anchorEl.getBoundingClientRect();
+  var margin=12, vw=window.innerWidth, vh=window.innerHeight;
+  if(vw<=640)pop.style.width=Math.min(320,vw-margin*2)+"px";
   var w=pop.offsetWidth, h=pop.offsetHeight;
-  var left=Math.min(Math.max(8,r.right-w), window.innerWidth-w-8);
-  var top=r.bottom+6;
-  if(top+h>window.innerHeight-8) top=Math.max(8,r.top-h-6);
+  var left=Math.min(Math.max(margin,r.right-w), Math.max(margin,vw-w-margin));
+  var below=vh-r.bottom-margin-6, above=r.top-margin-6;
+  var top;
+  if(h<=below||below>=above){top=r.bottom+6;pop.style.maxHeight=Math.max(120,Math.min(vh-margin*2,below))+"px";}
+  else{top=Math.max(margin,r.top-Math.min(h,above)-6);pop.style.maxHeight=Math.max(120,Math.min(vh-margin*2,above))+"px";}
   pop.style.left=left+"px"; pop.style.top=top+"px";
   pop.querySelectorAll("button").forEach(function(b){b.setAttribute("role","menuitem");});
   var first=pop.querySelector("button:not(:disabled)");
@@ -1144,7 +1150,7 @@ function renderRight(){
   html+='<section class="rail-card"><h2>แนะนำให้ติดตาม</h2>'
     +(suggest.length?suggest.map(whoRow).join(""):'<div class="section-pad" style="color:var(--dim)">ยังไม่มีบัญชีอื่นให้แนะนำ</div>')
     +'</section>';
-  html+='<div class="rail-foot"><div class="rail-links"><button data-act="about">เกี่ยวกับ</button><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>'
+  html+='<div class="rail-foot"><div class="rail-links"><button data-act="nav" data-view="settings">การตั้งค่า</button><button data-act="nav" data-view="scheduled">โพสต์ตั้งเวลา</button></div>'
     +esc(cloudStatusText())+'<br>'+(navigator.onLine?'ออนไลน์':'ออฟไลน์')+'</div>';
   document.getElementById("rightRail").innerHTML=html;
 }
@@ -1802,11 +1808,12 @@ function viewSettings(){
   state.muted.forEach(function(handle){h+='<div class="setting-row"><div><h3>ปิดเสียง @'+esc(handle)+'</h3><p>โพสต์ถูกซ่อนจากฟีด</p></div><button class="btn-ghost" data-act="unmute" data-handle="'+esc(handle)+'">เลิกปิดเสียง</button></div>';});
   state.blocked.forEach(function(handle){h+='<div class="setting-row"><div><h3>บล็อก @'+esc(handle)+'</h3><p>โพสต์ถูกซ่อนจากฟีด</p></div><button class="btn-ghost" data-act="unblock" data-handle="'+esc(handle)+'">เลิกบล็อก</button></div>';});
   h+='<h2 style="margin:22px 16px 4px">ข้อมูลของคุณ</h2>'
-    +'<div class="setting-row"><div><h3>ส่งออกข้อมูล</h3><p>ดาวน์โหลดโพสต์ โปรไฟล์ ข้อความ และตั้งค่าเป็น JSON ไฟล์นี้มีข้อมูลส่วนตัวในเครื่อง โปรดเก็บอย่างปลอดภัย</p></div><button class="btn-ghost" data-act="data-export">ส่งออก</button></div>'
+    +'<div class="setting-row"><div><h3>ส่งออกข้อมูล</h3><p>ดาวน์โหลดโพสต์ โปรไฟล์ ข้อความ และตั้งค่าเป็น JSON ไฟล์นี้มีข้อมูลส่วนตัวของคุณ โปรดเก็บอย่างปลอดภัย</p></div><button class="btn-ghost" data-act="data-export">ส่งออก</button></div>'
     +'<div class="setting-row"><div><h3>นำเข้าข้อมูล</h3><p>แทนที่ข้อมูลในเบราว์เซอร์นี้ด้วยไฟล์ JSON ที่ส่งออกไว้</p></div><button class="btn-ghost" data-act="data-import">นำเข้า</button></div>'
-    +'<div class="setting-row"><div><h3>รีเซ็ตข้อมูลทั้งหมด</h3><p>กลับไปเป็นหน้าว่าง</p></div><button class="btn-ghost" data-act="reset-data" style="color:var(--red)">รีเซ็ต</button></div>'
+    +'<h2 style="margin:22px 16px 4px;color:var(--red)">โซนอันตราย</h2>'
+    +'<div class="setting-row"><div><h3>ล้างข้อมูลในเครื่องนี้</h3><p>ลบเฉพาะแคชและข้อมูลที่เก็บในเบราว์เซอร์เครื่องนี้ ไม่ลบโพสต์ โปรไฟล์ หรือข้อมูลบนคลาวด์ เมื่อเข้าสู่ระบบข้อมูลของคุณจะ sync กลับมา</p></div><button class="btn-ghost" data-act="reset-data" style="color:var(--red)">ล้างข้อมูลในเครื่อง</button></div>'
     +'<div class="setting-row"><div style="flex:1"><h3>พื้นที่ข้อมูลในเครื่อง</h3><p>ใช้ประมาณ '+(storageBytes()/1048576).toFixed(2)+' MB จากงบปลอดภัยประมาณ 4.70 MB สื่อขนาดใหญ่ทำให้เต็มเร็ว</p><div class="storage-meter" aria-hidden="true"><span style="width:'+Math.min(100,Math.round(storageBytes()*100/4700000))+'%"></span></div></div></div>'
-    +(function(){try{return localStorage.getItem(LS_BACKUP_KEY)?'<div class="setting-row"><div><h3>ข้อมูลสำรองก่อนกู้คืน</h3><p>มีข้อมูลดิบที่สำรองไว้จากข้อมูลเสียหรือก่อนรีเซ็ต</p></div><button class="btn-ghost" data-act="backup-download">ดาวน์โหลดสำรอง</button></div>':"";}catch(e){return "";}})()
+    +(function(){try{return localStorage.getItem(LS_BACKUP_KEY)?'<div class="setting-row"><div><h3>ข้อมูลสำรองก่อนกู้คืน</h3><p>มีข้อมูลดิบที่สำรองไว้จากข้อมูลเสียหรือก่อนล้างข้อมูลในเครื่อง</p></div><button class="btn-ghost" data-act="backup-download">ดาวน์โหลดสำรอง</button></div>':"";}catch(e){return "";}})()
     +'<div class="sim-banner">'+cloudDataNotice()+' สถานะเครือข่ายปัจจุบัน: '+(navigator.onLine?"ออนไลน์":"ออฟไลน์")+'</div>';
   return h;
 }
@@ -1880,7 +1887,7 @@ function renderCenter(){
   var savedRender=captureRenderState();
   document.getElementById("center").innerHTML=html;
   var titles={home:"หน้าแรก",explore:"สำรวจ",notifs:"การแจ้งเตือน",messages:"ข้อความ",chat:"ข้อความ",bookmarks:"บุ๊กมาร์ก",scheduled:"โพสต์ที่ตั้งเวลา",profile:ui.profileHandle?"@"+ui.profileHandle:"โปรไฟล์",post:"โพสต์",grok:"ผู้ช่วย AI",premium:"Premium",lists:"รายการ",list:"รายการ",communities:"ชุมชน",community:"ชุมชน",settings:"การตั้งค่า",moderation:"คิวดูแลเนื้อหา"};
-  document.title=(ui.notFound?"ไม่พบหน้านี้":(titles[v]||"X Feed"))+" / X Feed standalone";
+  document.title=(ui.notFound?"ไม่พบหน้านี้":(titles[v]||"X Feed"))+" / X Feed";
   initCanvases();
   syncComposer();
   restoreRenderState(savedRender);
@@ -2220,14 +2227,14 @@ function openEditProfile(){
     +'<div class="field"><label>สีโปรไฟล์ (เมื่อไม่มีรูป)</label><div class="hue-row">'+hues+'</div></div>'
     +'<div class="field"><label for="editName">ชื่อ</label><input type="text" id="editName" maxlength="50" value="'+esc(editTmp.name)+'"></div>'
     +'<div class="field"><label for="editHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="editHandle" maxlength="15" value="'+esc(editTmp.handle||state.me.handle)+'" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="editHandleHint editHandleError"><p id="editHandleHint" style="color:var(--dim);font-size:13px;margin:6px 0 0">ใช้ 3–15 ตัว A-Z, a-z, 0-9 และ _ เท่านั้น ต้องไม่ซ้ำกับผู้อื่น ลิงก์โปรไฟล์และ @mention เดิมจะยังเปิดมาที่บัญชีนี้</p><p id="editHandleError" role="alert" aria-live="polite" style="color:#f4212e;font-size:13px;margin:6px 0 0;min-height:1em"></p></div>'
-    +'<div class="field"><label for="editBio">ประวัติ</label><textarea id="editBio" maxlength="160">'+esc(editTmp.bio)+'</textarea></div>'
+    +'<div class="field"><label for="editBio">ประวัติ</label><textarea id="editBio" maxlength="160" placeholder="เล่าเกี่ยวกับตัวคุณสั้น ๆ">'+esc(editTmp.bio)+'</textarea></div>'
     +'<div class="field"><label for="editLocation">สถานที่</label><input type="text" id="editLocation" maxlength="30" value="'+esc(editTmp.location||"")+'"></div>'
-    +'<div class="field"><label for="editWebsite">เว็บไซต์</label><input type="text" id="editWebsite" maxlength="100" placeholder="example.com" value="'+esc(editTmp.website||"")+'"></div>'
+    +'<div class="field"><label for="editWebsite">เว็บไซต์</label><input type="text" id="editWebsite" maxlength="100" placeholder="ใส่ลิงก์เว็บไซต์ของคุณ (ถ้ามี)" value="'+esc(editTmp.website||"")+'"></div>'
     +'<div class="field"><label>ภาพปก</label><div style="display:flex;gap:10px;flex-wrap:wrap">'
     +'<button class="btn-ghost" data-act="edit-cover">อัปโหลดภาพปก</button>'
     +(editTmp.coverImg?'<button class="btn-ghost" data-act="edit-cover-remove">ใช้ภาพไล่สีแทน</button>':"")
     +'</div><div class="hue-row" style="margin-top:12px">'+coverHues+'</div></div>'
-    +'<p style="color:var(--dim);font-size:13px">รูปที่อัปโหลดจะถูกย่อขนาดก่อนบันทึก'+(cloud.user?' และ sync ข้ามเครื่อง':' และเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น')+'</p>'
+    +'<p style="color:var(--dim);font-size:13px">รูปโปรไฟล์และภาพปกจะถูกย่อขนาดก่อนบันทึก '+(cloud.user?'และ sync ผ่านบัญชีของคุณข้ามเครื่อง':'หากยังไม่เข้าสู่ระบบจะเก็บไว้ในเครื่องนี้ เข้าสู่ระบบเพื่อ sync ข้ามเครื่อง')+'</p>'
     +'</div>');
 }
 var editSaving=false, handleCheckTimer=null, handleCheckSeq=0;
@@ -2346,31 +2353,6 @@ function saveEditProfile(){
     var msg=handleChangeErrorText(err);
     setEditHandleError(msg);toast(msg,true);
   });
-}
-function openAbout(){
-  openModal(modalHead("เกี่ยวกับเว็บนี้")+'<div class="m-body">'
-    +'<p>เว็บฟีดสำหรับโพสต์ ตอบกลับ ติดตาม ส่งข้อความ และเข้าร่วมชุมชน</p>'
-    +'<p style="color:var(--dim)">เข้าสู่ระบบเพื่อ sync โปรไฟล์ โพสต์ ข้อความ การตั้งค่า และ Premium ข้ามเครื่อง</p>'
-    +'<div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn-blue" data-act="close-modal">ปิด</button></div></div>');
-}
-function downloadSelf(){
-  closePop(); closeModal();
-  var clone=document.documentElement.cloneNode(true);
-  clone.removeAttribute("data-theme");clone.removeAttribute("data-accent");clone.removeAttribute("data-motion");
-  clone.removeAttribute("style");
-  var cloneFab=clone.querySelector("#fab");if(cloneFab){cloneFab.removeAttribute("style");cloneFab.textContent="+";}
-  var cloneApp=clone.querySelector(".app");if(cloneApp)cloneApp.removeAttribute("inert");
-  ["center","leftNav","rightRail","bottomNav","modalRoot","popRoot","toastRoot"].forEach(function(id){
-    var el=clone.querySelector("#"+id);
-    if(el) el.innerHTML=id==="center"?'<div class="skel">กำลังโหลดฟีด…</div><noscript><div class="empty"><h2>ต้องเปิด JavaScript</h2><p>เว็บนี้ทำงานในเบราว์เซอร์ทั้งหมด กรุณาเปิด JavaScript แล้วโหลดหน้าใหม่</p></div></noscript>':"";
-  });
-  var blob=new Blob(["<!doctype html>\n"+clone.outerHTML],{type:"text/html;charset=utf-8"});
-  var a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);
-  a.download="index.html";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
-  toast("ดาวน์โหลด index.html แล้ว นำไปวางบน GitHub Pages ได้เลย");
 }
 function copyText(text, okMsg){
   function fallback(){
@@ -2525,7 +2507,7 @@ function startConversation(handle){
   ui.convoId=c.id;closeModal();go("chat");
 }
 function exportData(){
-  var payload={app:"x-feed-standalone",exportedAt:new Date().toISOString(),version:1,data:state};
+  var payload={app:"x-feed",exportedAt:new Date().toISOString(),version:1,data:state};
   var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="x-feed-data-"+new Date().toISOString().slice(0,10)+".json";
@@ -2683,7 +2665,7 @@ document.addEventListener("click", function(ev){
     case "bookmark": { var bp=findPost(id); if(!bp)break;
       bp.bookmarked=!bp.bookmarked; save(); rerenderKeep();
       toast(bp.bookmarked?"เพิ่มลงบุ๊กมาร์กแล้ว":"นำออกจากบุ๊กมาร์กแล้ว"); break; }
-    case "share": { var sp=findPost(id); if(sp) copyText(sp.text||"โพสต์จากเว็บฟีด standalone","คัดลอกข้อความโพสต์แล้ว"); break; }
+    case "share": { var sp=findPost(id); if(sp) copyText(sp.text||"โพสต์จาก X Feed","คัดลอกข้อความโพสต์แล้ว"); break; }
     case "reply": openReplyModal(id); break;
     case "reply-send": addReply(id, document.getElementById("replyText").value); break;
     case "detail-reply-send": addReply(id, document.getElementById("detailReply").value); break;
@@ -2757,20 +2739,22 @@ document.addEventListener("click", function(ev){
         +'<button data-act="nav" data-view="bookmarks">'+ic("bookmark")+'บุ๊กมาร์ก</button>'
         +'<button data-act="nav" data-view="settings">'+ic("gear")+'การตั้งค่าและการแสดงผล</button>'
         +(cloud.isModerator?'<button data-act="nav" data-view="moderation">'+ic("flag")+'คิวดูแลเนื้อหา</button>':"")
-        +'<button data-act="download">'+ic("download")+'ดาวน์โหลด index.html</button>'
-        +'<button data-act="about">'+ic("spark")+'เกี่ยวกับเว็บนี้</button>'
-        +'<button class="danger" data-act="reset-data">'+ic("refresh")+'รีเซ็ตข้อมูลทั้งหมด</button>');
+        );
       break;
-    case "download": downloadSelf(); break;
-    case "about": closePop(); openAbout(); break;
     case "reset-data": closePop();
-      confirmModal("รีเซ็ตข้อมูลทั้งหมด?","โพสต์ โปรไฟล์ ข้อความ และคิวตั้งเวลาในเบราว์เซอร์นี้จะถูกลบ ระบบจะสำรองข้อมูลดิบไว้ก่อน และกลับไปเป็นหน้าว่าง","รีเซ็ต",function(){
-        try{backupRaw(localStorage.getItem(LS_KEY),"before-reset");localStorage.removeItem(LS_KEY);}catch(e){}
+      confirmModal("ล้างข้อมูลในเครื่องนี้?","แคช โพสต์ฉบับร่าง และข้อมูลที่เก็บในเบราว์เซอร์เครื่องนี้จะถูกลบ แต่โพสต์ โปรไฟล์ ข้อความ และ Premium บนคลาวด์จะไม่ถูกลบ เมื่อเข้าสู่ระบบอยู่ ข้อมูลบัญชีของคุณจะ sync กลับมา","ล้างข้อมูลในเครื่อง",function(){
+        try{backupRaw(localStorage.getItem(LS_KEY),"before-local-reset");localStorage.removeItem(LS_KEY);}catch(e){}
+        var wasCloudUser=!!cloud.user;
+        cloud.suppress=true;
+        if(cloud.syncTimer){clearTimeout(cloud.syncTimer);cloud.syncTimer=null;}
         state=sanitizeState(seedState());draft=emptyDraft();chatDraftMedia=null;editTmp=null;lastDeleted=null;
         ui={view:"home",tab:"foryou",profileHandle:state.me.handle,profileTab:"posts",postId:null,convoId:null,query:"",exploreTab:"foryou",notifTab:"all",listId:null,communityId:null,bookmarkQuery:"",messageQuery:"",listQuery:"",communityQuery:"",notFound:null};
         document.getElementById("toastRoot").innerHTML="";
-        if(!save())return;
-        applySettings();go("home");toast("รีเซ็ตข้อมูลเรียบร้อย");
+        saveLocalOnly();
+        applySettings();renderAll();go("home");
+        cloud.suppress=false;
+        toast("ล้างข้อมูลในเครื่องนี้แล้ว ข้อมูลบนคลาวด์ยังอยู่");
+        if(wasCloudUser&&cloud.client)pullCloudState(false).then(function(){renderAll();}).catch(function(){});
       });break;
     case "edit-profile": editTmp=null; openEditProfile(); break;
     case "edit-avatar": pickFile("avatar","image/jpeg,image/png,image/gif,image/webp"); break;
@@ -3084,7 +3068,7 @@ document.addEventListener("click", function(ev){
       cmu.muted=!cmu.muted;save();renderAll();toast(cmu.muted?"ปิดเสียงบทสนทนาแล้ว":"เลิกปิดเสียงบทสนทนาแล้ว");break; }
     case "chat-delete": {
       closePop();
-      confirmModal("ลบบทสนทนานี้?","ข้อความทั้งหมดในบทสนทนานี้จะถูกลบจากเครื่องนี้","ลบบทสนทนา",function(){
+      confirmModal("ลบบทสนทนานี้?","ข้อความทั้งหมดในบทสนทนานี้จะถูกลบ","ลบบทสนทนา",function(){
         state.convos=state.convos.filter(function(c){return c.id!==id;});delete state.chatDrafts[id];
         if(!save()){renderAll();return;}
         go("messages");toast("ลบบทสนทนาแล้ว");
@@ -3096,7 +3080,7 @@ document.addEventListener("click", function(ev){
       save();rerenderKeep();break; }
     case "chat-delete-msg": {
       var cdm=state.convos.filter(function(c){return c.id===id;})[0];if(!cdm)break;
-      confirmModal("ลบข้อความนี้?","ข้อความจะถูกลบจากบทสนทนาในเครื่องนี้","ลบข้อความ",function(){
+      confirmModal("ลบข้อความนี้?","ข้อความนี้จะถูกลบจากบทสนทนา","ลบข้อความ",function(){
         cdm.msgs=cdm.msgs.filter(function(m){return m.id!==el.getAttribute("data-msg");});
         if(!save()){renderAll();return;}
         renderAll();toast("ลบข้อความแล้ว");
@@ -3134,7 +3118,7 @@ document.addEventListener("click", function(ev){
     case "community-delete": {
       var cdel=state.communities.filter(function(x){return x.id===id;})[0];
       if(!cdel||!cdel.owner){toast("ลบชุมชนนี้ไม่ได้",true);break;}
-      confirmModal("ลบชุมชนนี้?","ชุมชนจะถูกลบจากเครื่องนี้ โพสต์เดิมจะไม่ถูกลบแต่จะไม่ผูกกับชุมชนนี้","ลบชุมชน",function(){
+      confirmModal("ลบชุมชนนี้?","ชุมชนนี้จะถูกลบ โพสต์เดิมจะไม่ถูกลบแต่จะไม่ผูกกับชุมชนนี้","ลบชุมชน",function(){
         state.communities=state.communities.filter(function(x){return x.id!==id;});
         state.posts.forEach(function(post){if(post.communityId===id)post.communityId=null;});
         if(draft.communityId===id)draft.communityId=null;
@@ -3286,7 +3270,7 @@ document.addEventListener("visibilitychange",function(){
    With no config the app stays in the original localStorage mode. */
 var cloud = {
   configured:false, client:null, user:null, profile:null,
-  status:"local", message:"ยังไม่เชื่อม backend — ใช้โหมดในเครื่อง",
+  status:"local", message:"ยังไม่ได้เข้าสู่ระบบ",
   lastSyncAt:null, channel:null, syncTimer:null, pullTimer:null,
   syncing:false, pulling:false, suppress:false, initialized:false,
   profilesById:{}, profilesByHandle:{}, remotePostIds:{}, remoteReplyIds:{},
@@ -3445,7 +3429,7 @@ function openAuthModal(mode){
   var signup=mode==="signup";
   openModal(modalHead(signup?"สมัครบัญชี":"เข้าสู่ระบบ")
     +'<div class="m-body"><p style="color:var(--dim);margin-top:0">'+(signup?"สร้างบัญชีเพื่อ sync ข้ามเครื่อง":"เข้าสู่ระบบเพื่อดึงโปรไฟล์ โพสต์ และการตั้งค่าของคุณ")+'</p>'
-    +'<div class="field"><label for="authEmail">อีเมล</label><input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>'
+    +'<div class="field"><label for="authEmail">อีเมล</label><input type="email" id="authEmail" autocomplete="email" inputmode="email" placeholder="ใส่อีเมลของคุณ"></div>'
     +'<div class="field"><label for="authPassword">รหัสผ่าน</label><input type="password" id="authPassword" autocomplete="'+(signup?"new-password":"current-password")+'" placeholder="อย่างน้อย 8 ตัวอักษร"></div>'
     +(signup?'<div class="field"><label for="authName">ชื่อที่แสดง</label><input type="text" id="authName" maxlength="50" value="'+esc(state.me.name)+'"></div>'
       +'<div class="field"><label for="authHandle">ชื่อผู้ใช้ (@handle)</label><input type="text" id="authHandle" maxlength="15" value="'+esc(state.me.handle)+'" autocapitalize="none" spellcheck="false"><p style="color:var(--dim);font-size:13px">ใช้ 3–15 ตัว A-Z, a-z, 0-9 และ _ เท่านั้น และต้องไม่ซ้ำกับผู้อื่น</p></div>':"")
@@ -3618,7 +3602,7 @@ function profileToUser(profile,followerCount){
   return {
     name:profile.display_name||profile.handle,handle:profile.handle,hue:profile.hue==null?210:profile.hue,
     avatar:profile.avatar_url||null,coverImg:profile.cover_url||null,coverHue:profile.cover_hue==null?210:profile.cover_hue,
-    verified:!!profile.premium,followers:followerCount||0,bio:profile.bio||"",
+    verified:!!profile.premium,followers:followerCount||0,bio:cleanLegacyBio(profile.bio||""),
     location:profile.location||"",website:profile.website||"",remoteId:profile.id,
     suspended:!!profile.suspended_at,suspensionReason:profile.suspension_reason||""
   };
@@ -3713,7 +3697,7 @@ function mergeCloudData(data,keepLocalMine){
     cloud.profile=myProfile;
     var oldFollowing=state.me.following.slice();
     state.me={
-      name:myProfile.display_name||state.me.name,handle:myProfile.handle,bio:myProfile.bio||"",
+      name:myProfile.display_name||state.me.name,handle:myProfile.handle,bio:cleanLegacyBio(myProfile.bio||""),
       hue:myProfile.hue==null?210:myProfile.hue,avatar:myProfile.avatar_url||null,
       coverHue:myProfile.cover_hue==null?210:myProfile.cover_hue,coverImg:myProfile.cover_url||null,
       premium:false,
