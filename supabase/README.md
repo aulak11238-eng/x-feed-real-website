@@ -376,3 +376,83 @@ participant check, column guard triggers, report-race handling, push retry
 caps, scheduled-post attempts/backoff/dead-letter, indexes, and the missing
 realtime publication tables. `schema.sql` is a fresh-project bootstrap only;
 do not paste the whole file over production.
+
+## Backend security hardening (migration `20261230160000`, 2026-12-30)
+
+**Deploy order matters:** apply
+`migrations/20261230160000_backend_security_hardening.sql` first, then
+redeploy all Edge Functions (`ai-assistant`, `premium-checkout`,
+`premium-manual`, `push-bootstrap`, `send-push`, `stripe-webhook`, plus
+`_shared/http.ts` and `_shared/stripe.ts`). `ai-assistant` fails closed
+(HTTP 503, provider not called) until `consume_ai_rate_limit()` exists.
+`schema.sql` only mirrors the migration for fresh projects; do not paste it
+over production.
+
+### Edge Functions: CORS, body caps, error hygiene
+
+- CORS is an allowlist in `_shared/http.ts`: only
+  `https://aulak11238-eng.github.io`, `http://localhost[:port]`,
+  `http://127.0.0.1[:port]`, and Origin `null` (file:// use; no credentialed
+  CORS is ever emitted, and sensitive modes still need a JWT/webhook
+  secret/Stripe signature). A present-but-disallowed Origin gets HTTP 403
+  before handler logic. Requests with no Origin (Stripe webhook, pg_net
+  cron/trigger calls) are processed normally and get no
+  `Access-Control-Allow-Origin` back.
+- Request bodies are size-capped before JSON/form/text parsing, counting the
+  stream so a missing/lying `Content-Length` cannot bypass it:
+  `premium-manual` slip form 5.5MB (image itself still ≤5MB), `ai-assistant`
+  JSON 64KB, `stripe-webhook` raw body 1MB, all other JSON bodies 16KB.
+  Oversized requests get HTTP 413 `payload_too_large`. Upstream provider
+  responses (AI/Stripe/TrueMoney/slip) are also capped before parsing.
+- Error responses never contain internal `error.message` values
+  (`push-bootstrap`, `send-push` were fixed; provider error codes in
+  `premium-manual` are allowlist-sanitized). Details go to server logs only.
+  `push_outbox.last_error` now stores generic codes because the row owner
+  can read it.
+
+### Rate limits
+
+- AI: per-user sliding windows in Postgres (`ai_request_log` +
+  service-role-only `consume_ai_rate_limit()`, advisory-locked). Defaults
+  10/minute and 200/day; override with Edge Function env
+  `AI_RATE_LIMIT_PER_MINUTE` / `AI_RATE_LIMIT_PER_DAY` (RPC clamps to
+  1–100 and 1–10000). Over-limit returns HTTP 429 with `Retry-After`.
+  Status mode does not consume quota.
+- Posts/replies/messages: BEFORE INSERT triggers count only authenticated
+  inserts of genuinely new row ids with a fresh `created_at`, so the
+  client's bulk upsert re-sync of existing rows and backdated (>1 hour)
+  local-history migration do not consume quota. Caps per user: posts
+  15/10min + 60/hour, replies 30/10min + 120/hour, messages 60/10min +
+  300/hour; violations raise `rate_limited`. Scheduled-post publishing by
+  cron is exempt. Known residual: deliberately backdating `created_at`
+  evades the trigger (content is buried by timestamp; messages still
+  notify). Likes/follows/reports are not covered by this migration.
+
+### Reserved handles
+
+`admin`, `support`, `official`, `premium`, `x`, `twitter`, and other system
+names (see `is_reserved_handle()`, including `admin123`/`x_official`-style
+variants) cannot be claimed via signup metadata, `ensure_profile()`, direct
+profile insert, or `change_handle()` (error `handle_reserved`;
+availability checks report them as taken). Signup with a reserved
+requested/email-derived handle falls back to a generated handle instead of
+failing. Existing holders are grandfathered: nothing is deleted or
+force-renamed, availability returns `current` for them, and keeping or
+re-casing their handle works; once they change away, the name cannot be
+reclaimed. `@MaisonAnurak` is deliberately not reserved.
+
+### Storage quota
+
+Per user across `avatars`/`covers`/`media`: 200MB total and 2000 objects,
+enforced by a trigger on `storage.objects` using metadata size, with the
+declared MIME type checked against each bucket's `allowed_mime_types` and
+per-file `file_size_limit` (backfilled only where previously unset; operator
+bucket settings are never shrunk). Existing files are untouched, deletes
+free quota, and non-growing replacements (e.g. a new avatar) always pass
+even when over quota. `my_storage_usage()` returns the caller's own usage.
+Limitation: Postgres cannot inspect file bytes in object storage, so this
+checks the declared MIME type, not magic bytes; a mislabeled upload can
+still be stored and is served with its declared content type. Real
+magic-byte/re-encode validation would need an upload-proxy Edge Function.
+If an object row is ever created without metadata size, it counts toward
+the object cap but not the byte quota.
