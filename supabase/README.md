@@ -97,6 +97,7 @@
 | `messages` | `id (text), conversation_id, sender_id, recipient_id, body, media (jsonb), reaction, read_at, created_at, deleted_at` | ผู้ร่วมสนทนา |
 | `notifications` | `id (uuid), user_id (ผู้รับ), actor_id, actor_handle, type, text, post_id, read_at, created_at` | ผู้รับเท่านั้น |
 | `communities` / `community_members` | ชุมชนสาธารณะแบบ normalized (`id` เป็น text ใช้ id เดิมได้) | ทุกคน |
+| `profile_handle_history` | `old_handle (citext PK), user_id, changed_at` — handle เดิมที่ถูกจองไว้สำหรับ redirect ลิงก์/mention | ทุกคน (เขียนได้เฉพาะ RPC `change_handle`) |
 
 หมายเหตุการออกแบบ:
 
@@ -114,6 +115,16 @@
   (handle ชั่วคราวจากอีเมล แก้ทีหลังได้) หรือเรียก
   `rpc('ensure_profile', { p_handle, p_display_name })` หลัง login
   และเช็ก handle ว่างด้วย `rpc('is_handle_available', { p_handle })`
+- เปลี่ยน handle ด้วย `rpc('change_handle', { p_new_handle })` เท่านั้น
+  (3–15 ตัว `A-Z a-z 0-9 _`, ไม่ซ้ำแบบ case-insensitive) RPC อัปเดต
+  snapshot handle ใน posts/replies/follows/notifications, muted/blocked/
+  list members ของทุกบัญชี และ payload โพสต์ตั้งเวลาใน transaction เดียว
+  แล้วบันทึก handle เดิมลง `profile_handle_history` เพื่อให้ลิงก์
+  `#/profile/<handle-เดิม>` และ @mention เดิมยัง resolve ได้ และกันผู้อื่น
+  แย่งใช้ handle เดิม (เจ้าของเดิมเปลี่ยนกลับได้) เช็กสถานะระหว่างพิมพ์ด้วย
+  `rpc('check_handle_availability', { p_handle })` ซึ่งคืน
+  `invalid` / `current` / `available` / `taken` การแก้
+  `profiles.handle` ตรงจาก client ถูก guard trigger ปฏิเสธ
 - เปิดห้องแชทด้วย `rpc('get_or_create_conversation', { p_other_id })`
 - Storage: อัปโหลดไฟล์ไปที่ `<bucket>/<auth.uid()>/<ชื่อไฟล์>` เท่านั้น
   เช่น `avatars/<uid>/avatar.png`, `media/<uid>/photo.jpg`
@@ -290,3 +301,11 @@ admin bootstrap ใหม่ และผู้ใช้ต้องเปิด
 checkout session + webhook ยืนยันการจ่าย + อัปเดต `profiles.premium`
 ฝั่งเซิร์ฟเวอร์ พร้อม secrets `PAYMENT_PROVIDER`, `PAYMENT_SECRET_KEY`,
 `PAYMENT_PRICE_ID`
+
+### เปลี่ยน @handle (migration `20261230084001_change_handle.sql`)
+
+หลัง deploy migration นี้ ผู้ใช้ที่ login แล้วเปลี่ยน handle ได้ที่
+**โปรไฟล์ → แก้ไขโปรไฟล์ → ชื่อผู้ใช้ (@handle)** ไม่ต้องตั้งค่า Dashboard
+เพิ่ม ตรวจบน production โดยเปลี่ยนเป็น handle ที่ต้องการ แล้วเช็กว่า
+โพสต์เดิมแสดง handle ใหม่ ลิงก์ `#/profile/<handle-เดิม>` ยังเปิดโปรไฟล์เดิม
+บัญชีอื่นใช้ handle เดิมไม่ได้ และ reload/อีกเครื่องเห็น handle ใหม่หลัง sync
