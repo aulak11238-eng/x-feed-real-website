@@ -14,15 +14,22 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 import {
-  corsHeaders,
+  corsGate,
   env,
+  internalError,
   isAdmin,
   json,
   loadPushPrivateConfig,
+  payloadTooLarge,
+  readJsonBody,
   requireUser,
   serviceClient,
   timingSafeEqual,
 } from "../_shared/http.ts";
+
+// Status/test/webhook bodies are tiny; cap before parsing. Database
+// trigger/cron calls send no Origin header and are unaffected by CORS.
+const MAX_BODY_BYTES = 16 * 1024;
 
 type PushConfig = {
   publicKey: string;
@@ -82,7 +89,7 @@ async function sendToUser(admin: any, userId: string, payload: Record<string, un
         removed++;
         await admin.from("push_subscriptions").delete().eq("id", sub.id);
       } else {
-        failures.push(String(err?.message ?? err).slice(0, 200));
+        failures.push(status ? `http_${status}` : "delivery_error");
         await admin.from("push_subscriptions")
           .update({ last_failure_at: new Date().toISOString() }).eq("id", sub.id);
       }
@@ -122,6 +129,11 @@ async function processOutbox(admin: any, notificationId?: string) {
       }).eq("id", row.id);
       results.push({ id: row.id, status, ...result });
     } catch (err) {
+      // Detail stays in server logs; push_outbox.last_error is owner-readable.
+      console.error(
+        "send-push outbox row failed",
+        err instanceof Error ? err.message : "unknown_error",
+      );
       const attempts = Number(row.attempts ?? 1);
       await admin.from("push_outbox").update({
         status: "failed",
@@ -130,7 +142,7 @@ async function processOutbox(admin: any, notificationId?: string) {
         next_attempt_at: attempts < 5
           ? new Date(Date.now() + Math.min(60, 2 ** attempts) * 60_000).toISOString()
           : null,
-        last_error: String((err as Error)?.message ?? err).slice(0, 500),
+        last_error: "push_processing_failed",
       }).eq("id", row.id);
       results.push({ id: row.id, status: "failed" });
     }
@@ -138,16 +150,20 @@ async function processOutbox(admin: any, notificationId?: string) {
   return results;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+async function handle(req: Request): Promise<Response> {
+  const gate = corsGate(req);
+  if (gate) return gate;
+  if (req.method !== "POST") {
+    return json(req, { error: "method_not_allowed" }, 405);
+  }
 
-  const body = await req.json().catch(() => ({}));
+  const body = await readJsonBody(req, MAX_BODY_BYTES);
+  if (body === null) return payloadTooLarge(req);
   const admin = serviceClient(createClient);
   const config = await loadConfig(admin);
 
   if (body?.mode === "status") {
-    return json({
+    return json(req, {
       configured: Boolean(config),
       provider: "web-push-vapid",
       source: config?.source ?? null,
@@ -155,12 +171,12 @@ Deno.serve(async (req) => {
     });
   }
   if (!config) {
-    return json({
+    return json(req, {
       error: "provider_not_configured",
       message: "ยังไม่ได้ตั้งค่า Web Push ให้ผู้ดูแล (admin) กดตั้งค่าอัตโนมัติใน Settings ก่อน",
     }, 501);
   }
-  if (!admin) return json({ error: "service_not_configured" }, 501);
+  if (!admin) return json(req, { error: "service_not_configured" }, 501);
 
   webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
 
@@ -172,14 +188,14 @@ Deno.serve(async (req) => {
   try {
     if (body?.mode === "test") {
       const user = await requireUser(req, createClient);
-      if (!user) return json({ error: "authentication_required" }, 401);
+      if (!user) return json(req, { error: "authentication_required" }, 401);
       const result = await sendToUser(admin, user.id, {
         title: "X Feed",
         body: "ทดสอบ Web Push จากเซิร์ฟเวอร์สำเร็จ",
         url: "./#/notifications",
         tag: "xfeed-test",
       });
-      return json({ ok: result.sent > 0, ...result });
+      return json(req, { ok: result.sent > 0, ...result });
     }
 
     if (body?.mode === "notification" || body?.mode === "process_outbox") {
@@ -190,27 +206,42 @@ Deno.serve(async (req) => {
         const user = await requireUser(req, createClient);
         allowed = Boolean(user && await isAdmin(admin, user.id));
       }
-      if (!allowed) return json({ error: "webhook_secret_or_admin_required" }, 401);
+      if (!allowed) return json(req, { error: "webhook_secret_or_admin_required" }, 401);
       const results = await processOutbox(
         admin,
         typeof body.notification_id === "string" ? body.notification_id : undefined,
       );
-      return json({ ok: true, results });
+      return json(req, { ok: true, results });
     }
 
     if (body?.mode === "user" && typeof body.user_id === "string") {
-      if (!isWebhook) return json({ error: "webhook_secret_required" }, 401);
+      if (!isWebhook) return json(req, { error: "webhook_secret_required" }, 401);
       const result = await sendToUser(admin, body.user_id, {
         title: String(body.title ?? "X Feed").slice(0, 120),
         body: String(body.body ?? "มีการแจ้งเตือนใหม่").slice(0, 500),
         url: String(body.url ?? "./#/notifications").slice(0, 500),
         tag: String(body.tag ?? "xfeed-notification").slice(0, 120),
       });
-      return json({ ok: result.sent > 0, ...result });
+      return json(req, { ok: result.sent > 0, ...result });
     }
 
-    return json({ error: "unknown_mode" }, 400);
+    return json(req, { error: "unknown_mode" }, 400);
   } catch (err) {
-    return json({ error: "push_failed", message: String((err as Error)?.message ?? err).slice(0, 300) }, 500);
+    console.error(
+      "send-push failed",
+      err instanceof Error ? err.message : "unknown_error",
+    );
+    return json(req, {
+      error: "push_failed",
+      message: "ส่ง Web Push ไม่สำเร็จ กรุณาลองอีกครั้ง",
+    }, 500);
+  }
+}
+
+Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (error) {
+    return internalError(req, "send-push failed", error);
   }
 });
