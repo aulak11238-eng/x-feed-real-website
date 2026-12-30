@@ -34,6 +34,7 @@ Deno.serve(async (req) => {
   const url = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
   const response = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(60000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${env("AI_API_KEY")}`,
