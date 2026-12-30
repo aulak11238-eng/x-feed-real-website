@@ -69,7 +69,9 @@ export async function stripeRequest(
     headers["Content-Type"] = "application/x-www-form-urlencoded";
   }
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const response = await fetch(url, { method, headers, body });
+  const response = await fetch(url, {
+    method, headers, body, signal: AbortSignal.timeout(30000),
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = data?.error?.message || `Stripe request failed (${response.status})`;
