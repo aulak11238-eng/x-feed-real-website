@@ -433,3 +433,31 @@
   ด้วย public URL หากรู้ลิงก์ ไม่ใช่การเข้ารหัสแบบ end-to-end
 - ⚠️ AI/Premium ยังต้องเชื่อม provider ภายนอกจริงและทดสอบ
   checkout/webhook ก่อนอ้างว่าใช้งานจริง
+
+## 14. รอบแก้ repo ให้ตรง production: service_role grants
+
+- ✅ Production Web Push bootstrap สำเร็จและล็อกบนเซิร์ฟเวอร์แล้ว
+  แต่ระหว่างทางพบว่า migration เดิมไม่ได้ grant สิทธิ์ให้ `service_role`
+  ต้องรัน SQL เฉพาะหน้า (`select` บน `user_roles` และ
+  `select/insert/update/delete` บน `push_subscriptions`/`push_outbox`)
+  ใน SQL Editor ก่อน bootstrap จึงผ่าน
+- ✅ Migration ใหม่ `20261230072700_service_role_grants.sql` บันทึกสิทธิ์
+  ที่จำเป็นทั้งหมดลง repo โดยตรวจทุก caller แล้วให้แคบที่สุด:
+  `select` บน `user_roles` (isAdmin), `select/update/delete` บน
+  `push_subscriptions` (อ่าน/ประทับเวลา/ลบ endpoint หมดอายุ),
+  `select/update` บน `push_outbox` (ประทับสถานะหลัง claim)
+  และ re-assert execute RPC `get_push_private_config`,
+  `store_push_bootstrap`, `claim_push_outbox` ให้ service role
+- ✅ ไม่ grant เกินจำเป็น: ไม่มีโค้ด insert เข้า `push_subscriptions`/
+  `push_outbox` ด้วย service role และไม่มีโค้ด delete จาก `push_outbox`
+  จึงแคบกว่า grant ฉุกเฉินบน production และ migration มี revoke
+  ตัดสิทธิ์ส่วนเกินนั้นออกเมื่อ apply ให้ live ตรงกับ audit ส่วน `ai-assistant`/
+  `premium-checkout` ไม่ใช้ service role แตะตาราง moderation RPC
+  เป็น security definer สำหรับ authenticated และ pg_cron/trigger
+  รันด้วยเจ้าของ job ไม่ใช่ service role
+- ✅ ต่อท้าย SQL ชุดเดียวกันลง `supabase/schema.sql` และอัปเดต README,
+  checklist นี้, `supabase/README.md` และไฟล์ zip ให้ตรงกัน
+- ⚠️ ยังไม่ยืนยัน Web Push ส่งถึงอุปกรณ์จริง (เบราว์เซอร์ทดสอบบล็อกสิทธิ์
+  แจ้งเตือน) ต้องเปิด subscription บนอุปกรณ์จริงและทดสอบส่งก่อนอ้างว่า
+  push ใช้งานได้ครบวงจร
+- ⚠️ AI/Premium ยังเป็น integration points จนกว่าจะเชื่อม provider จริง

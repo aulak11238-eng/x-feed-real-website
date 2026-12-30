@@ -139,6 +139,21 @@ Repository: https://github.com/aulak11238-eng/x-feed-real-website
   และไม่มีการเรียกเก็บเงินจริง
 - **Storage**: migration สร้าง policy แยก bucket `avatars`/`covers`/`media`
   อ่านสาธารณะ เขียนเฉพาะโฟลเดอร์ `<auth.uid()>/...` พร้อม file size/MIME limits
+- **service_role grants แบบแคบที่สุด**: migration
+  `20261230072700_service_role_grants.sql` ให้สิทธิ์เฉพาะที่ Edge Functions
+  ใช้จริง (`select` บน `user_roles`, `select/update/delete` บน
+  `push_subscriptions`, `select/update` บน `push_outbox` และ execute RPC
+  private config/bootstrap/claim outbox) เพราะ service role ข้าม RLS
+  แต่ยังต้องมี table privilege ไม่งั้นเจอ `permission denied for table`
+  ส่วน `ai-assistant`/`premium-checkout` ไม่ใช้ service role แตะตาราง
+  moderation RPC เป็น security definer สำหรับ authenticated และ cron
+  รันด้วยเจ้าของ job จึงไม่ต้อง grant เพิ่ม
+- **สถานะ production**: Web Push bootstrap บนเซิร์ฟเวอร์สำเร็จและล็อกแล้ว
+  ระหว่างทางต้องรัน grant ฉุกเฉินเฉพาะหน้าใน SQL Editor ก่อนจึงผ่าน
+  migration ข้างบนบันทึกสิทธิ์ที่จำเป็นลง repo ให้ตรง production แล้ว
+  (แคบกว่าที่รันฉุกเฉิน และมี revoke ตัด insert/delete ที่โค้ดไม่ได้ใช้เมื่อ apply)
+  แต่ยังไม่ยืนยันการส่งถึงอุปกรณ์จริงจนกว่าจะเปิด subscription
+  บนเบราว์เซอร์ที่อนุญาตการแจ้งเตือนและทดสอบส่งผ่าน
 
 สิ่งที่ต้องตั้งค่าใน Supabase Dashboard หลัง deploy อยู่ใน
 [`supabase/README.md`](supabase/README.md) หัวข้อ “ตั้งค่าหลัง deploy รอบ cron/moderation/push”
