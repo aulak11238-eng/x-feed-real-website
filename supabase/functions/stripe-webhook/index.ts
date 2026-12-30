@@ -2,7 +2,20 @@
 // verify_jwt=false in config.toml because Stripe sends no Supabase JWT;
 // authenticity comes from the Stripe-Signature HMAC over the raw body.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { env, json, serviceClient } from "../_shared/http.ts";
+import {
+  corsGate,
+  env,
+  internalError,
+  json,
+  payloadTooLarge,
+  readTextBody,
+  serviceClient,
+} from "../_shared/http.ts";
+
+// Stripe events used here are a few KB; 1MB caps abuse without risking a
+// legitimate event. Stripe sends no Origin header, so the CORS gate does
+// not affect webhook delivery.
+const MAX_BODY_BYTES = 1024 * 1024;
 import {
   stripeObjectId,
   stripeRequest,
@@ -227,14 +240,19 @@ async function processEvent(admin: any, event: any): Promise<boolean> {
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+async function handle(req: Request): Promise<Response> {
+  const gate = corsGate(req);
+  if (gate) return gate;
+  if (req.method !== "POST") {
+    return json(req, { error: "method_not_allowed" }, 405);
+  }
   const admin = serviceClient(createClient);
-  if (!admin) return json({ error: "server_not_configured" }, 503);
+  if (!admin) return json(req, { error: "server_not_configured" }, 503);
   const secret = env("STRIPE_WEBHOOK_SECRET");
-  if (!secret) return json({ error: "webhook_not_configured" }, 503);
+  if (!secret) return json(req, { error: "webhook_not_configured" }, 503);
 
-  const rawBody = await req.text();
+  const rawBody = await readTextBody(req, MAX_BODY_BYTES);
+  if (rawBody === null) return payloadTooLarge(req);
   let event: any;
   try {
     event = await verifyStripeWebhook(
@@ -243,9 +261,9 @@ Deno.serve(async (req) => {
       secret,
     );
   } catch {
-    return json({ error: "invalid_signature" }, 400);
+    return json(req, { error: "invalid_signature" }, 400);
   }
-  if (!event?.id || !event?.type) return json({ error: "invalid_event" }, 400);
+  if (!event?.id || !event?.type) return json(req, { error: "invalid_event" }, 400);
 
   const objectId = event.data?.object?.id || null;
   const claim = await admin.rpc("claim_payment_event", {
@@ -254,13 +272,13 @@ Deno.serve(async (req) => {
     p_livemode: Boolean(event.livemode),
     p_object_id: objectId,
   });
-  if (claim.error) return json({ error: "event_claim_failed" }, 500);
+  if (claim.error) return json(req, { error: "event_claim_failed" }, 500);
   if (claim.data === "duplicate") {
-    return json({ received: true, duplicate: true });
+    return json(req, { received: true, duplicate: true });
   }
   if (claim.data === "busy") {
     // Another delivery is processing this event; ask Stripe to retry later.
-    return json({ error: "event_processing" }, 500);
+    return json(req, { error: "event_processing" }, 500);
   }
 
   try {
@@ -272,7 +290,7 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     }).eq("stripe_event_id", event.id);
     if (done.error) throw done.error;
-    return json({ received: true, handled });
+    return json(req, { received: true, handled });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await admin.from("payment_events").update({
@@ -281,6 +299,14 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     }).eq("stripe_event_id", event.id);
     console.error("stripe-webhook failed", event.type, message);
-    return json({ error: "webhook_processing_failed" }, 500);
+    return json(req, { error: "webhook_processing_failed" }, 500);
+  }
+}
+
+Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (error) {
+    return internalError(req, "stripe-webhook failed", error);
   }
 });
