@@ -302,10 +302,18 @@ checkout session + webhook ยืนยันการจ่าย + อัป�
 ฝั่งเซิร์ฟเวอร์ พร้อม secrets `PAYMENT_PROVIDER`, `PAYMENT_SECRET_KEY`,
 `PAYMENT_PRICE_ID`
 
-### เปลี่ยน @handle (migration `20261230084001_change_handle.sql`)
+### เปลี่ยน @handle (migrations `20261230084001_change_handle.sql` + `20261230084700_fix_change_handle_ambiguity.sql`)
 
 หลัง deploy migration นี้ ผู้ใช้ที่ login แล้วเปลี่ยน handle ได้ที่
 **โปรไฟล์ → แก้ไขโปรไฟล์ → ชื่อผู้ใช้ (@handle)** ไม่ต้องตั้งค่า Dashboard
 เพิ่ม ตรวจบน production โดยเปลี่ยนเป็น handle ที่ต้องการ แล้วเช็กว่า
 โพสต์เดิมแสดง handle ใหม่ ลิงก์ `#/profile/<handle-เดิม>` ยังเปิดโปรไฟล์เดิม
 บัญชีอื่นใช้ handle เดิมไม่ได้ และ reload/อีกเครื่องเห็น handle ใหม่หลัง sync
+
+> Production bug fix: migration `20261230084001` ประกาศตัวแปร PL/pgSQL
+> ชื่อ `old_handle` ชนกับคอลัมน์ `profile_handle_history.old_handle`
+> ทำให้ RPC ตอบ `column reference "old_handle" is ambiguous`
+> Migration `20261230084700_fix_change_handle_ambiguity.sql` replace
+> ฟังก์ชันที่เกี่ยวข้องทั้งหมด โดยใช้ตัวแปร `v_old_handle`, `v_uid`,
+> `v_profile`, `v_candidate` และ qualify คอลัมน์ด้วย alias (`p.handle`,
+> `h.old_handle`, `h.user_id` เป็นต้น) ไม่แก้ migration เดิมที่ apply แล้ว
